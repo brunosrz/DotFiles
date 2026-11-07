@@ -14,7 +14,7 @@ python_failure=""
 
 # Make user-managed tools visible during reruns before shell config is linked.
 export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$HOME/.local/bin:$HOME/.pyenv/bin:$PATH"
+export PATH="$REPO_DIR/scripts:$BUN_INSTALL/bin:$HOME/.local/bin:$HOME/.pyenv/bin:$PATH"
 
 loginfo() {
   local blue='\033[1;34m'
@@ -149,12 +149,41 @@ esac
 
 install_platform_packages "$OP_SYSTEM"
 
-# Register Flathub for this user so optional Flatpak applications can be added
-# later without changing the system-wide remote configuration.
-if command -v flatpak > /dev/null 2>&1; then
-  flatpak remote-add --user --if-not-exists flathub \
-    https://dl.flathub.org/repo/flathub.flatpakrepo
+if [[ "$OP_SYSTEM" == lfs ]]; then
+  JAVA_21_HOME=$(brew --prefix openjdk@21)
+else
+  JAVA_21_HOME=""
+  for java_home_candidate in \
+    /usr/lib/jvm/java-21-openjdk-amd64 \
+    /usr/lib/jvm/java-21-openjdk-arm64 \
+    /usr/lib/jvm/java-21-openjdk; do
+    if [[ -x "$java_home_candidate/bin/java" ]]; then
+      JAVA_21_HOME=$java_home_candidate
+      break
+    fi
+  done
 fi
+if [[ ! -x "$JAVA_21_HOME/bin/java" ]]; then
+  logerror "Java 21 não foi encontrado no diretório esperado: ${JAVA_21_HOME:-/usr/lib/jvm}."
+  exit 1
+fi
+export JAVA_HOME="$JAVA_21_HOME"
+export PATH="$JAVA_HOME/bin:$PATH"
+if ! java -version 2>&1 | grep -Eq 'version "21\.'; then
+  logerror "O comando java não está usando OpenJDK 21."
+  exit 1
+fi
+
+# Register Flathub for this user and install the desktop applications.
+if ! command -v flatpak > /dev/null 2>&1; then
+  logerror "Flatpak é necessário para instalar Godot e Minecraft. Instale-o e repita o instalador."
+  exit 1
+fi
+flatpak remote-add --user --if-not-exists flathub \
+  https://dl.flathub.org/repo/flathub.flatpakrepo
+loginfo "Instalando Godot Engine e Minecraft Launcher pelo Flathub..."
+flatpak install --user --noninteractive --assumeyes --or-update \
+  flathub org.godotengine.Godot com.mojang.Minecraft
 
 if [[ "$OP_SYSTEM" == "ubuntu" ]]; then
   if ! locale -a | grep -Eqi '^en_US\.utf-?8$'; then
@@ -248,6 +277,15 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
       npm install --global @anthropic-ai/claude-code
     fi
   fi
+
+  if ! command -v omniroute > /dev/null 2>&1; then
+    loginfo "Instalando OmniRoute CLI..."
+    if [[ "$OP_SYSTEM" == alpine ]]; then
+      npm install --global --prefix "$HOME/.local" omniroute@latest
+    else
+      npm install --global omniroute@latest
+    fi
+  fi
 fi
 
 if configure_install_python; then
@@ -293,12 +331,12 @@ backup_and_link "$REPO_DIR/ghostty" "$HOME/.config/ghostty"
 backup_and_link "$REPO_DIR/fastfetch" "$HOME/.config/fastfetch"
 
 loginfo "Verificando a instalação..."
-required_commands=(git zsh tmux python3 fastfetch fd fzf bat shellcheck)
+required_commands=(git zsh tmux python3 fastfetch fd fzf bat shellcheck godot minecraft java)
 if [[ "$OP_SYSTEM" != alpine ]]; then
   required_commands+=(brew)
 fi
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
-  required_commands+=(node npm prettier bun claude)
+  required_commands+=(node npm prettier bun claude omniroute)
   if [[ "$OP_SYSTEM" == alpine ]]; then
     required_commands+=(pyright)
   fi

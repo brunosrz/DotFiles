@@ -33,6 +33,9 @@ fedora native gdbm-devel
 apt,fedora,arch native gettext
 apt,fedora,arch native flatpak
 apt,fedora,arch native git
+apt native openjdk-21-jre
+fedora native java-21-openjdk
+arch native jre21-openjdk
 fedora native glibc-langpack-en
 apt,fedora,arch native htop
 fedora,arch native just
@@ -111,6 +114,7 @@ alpine native git
 alpine native htop
 alpine native nodejs
 alpine native npm
+alpine native openjdk21-jre
 alpine native python3
 alpine native ripgrep
 alpine native rsync
@@ -159,6 +163,7 @@ lfs brew make
 lfs brew nano
 lfs brew ninja
 lfs brew node
+lfs brew openjdk@21
 lfs brew pandoc
 lfs brew gpatch patch
 lfs brew pkgconf pkg-config

@@ -7,7 +7,10 @@ Este repositório tem como alvo somente o Linux.
 
 O instalador oferece suporte a Ubuntu/Pop!_OS, Debian, Fedora (incluindo Fedora
 Asahi Remix), Arch/Omarchy, Alpine e LFS. Ele rejeita sistemas baseados em
-OSTree e distribuições desconhecidas.
+OSTree e distribuições desconhecidas. Godot Engine e Minecraft Launcher são
+instalados pelo Flathub e ficam disponíveis pelos comandos `godot` e
+`minecraft`. O OpenJDK 21 também é instalado e priorizado no `PATH` do Zsh.
+OmniRoute é instalado pelo npm global e seu CLI é `omniroute`.
 As seleções de pacotes estão em [`config/packages.list`](config/packages.list)
 e se aplicam às distribuições Linux compatíveis. Os IDs das distribuições e os
 gerenciadores de pacotes estão em
@@ -19,8 +22,10 @@ Até agora, não encontramos grandes problemas. Isso não garante que o instalad
 funcione na sua máquina.
 
 Antes de executar qualquer coisa, abra `install.sh` e confira o que ele faz. O
-script instala pacotes e configura o shell, o terminal, o Git e o tmux. As
-extensões do VS Code aparecem apenas como recomendações em
+script instala pacotes e configura o shell, o terminal, Git, tmux, Godot,
+Minecraft Java Edition, OpenJDK 21 e OmniRoute. Faça login no launcher com sua
+conta Microsoft depois da instalação. As extensões do VS Code aparecem apenas
+como recomendações em
 `.vscode/extensions.json`; o instalador não as instala.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script
 `scripts/synchosts`. Os destinos existentes são movidos para uma pasta com data
@@ -28,7 +33,7 @@ e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
 
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da
-versão.
+versão. No LFS, instale Flatpak antes de executar o instalador.
 Para um **clone novo** (`~/dotfiles` ainda não pode existir), execute:
 
 ```bash
