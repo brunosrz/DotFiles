@@ -1,0 +1,51 @@
+#!/usr/bin/env zsh
+
+set -eo pipefail
+
+fc -W
+sync
+
+echo "Cleaning ZSH"
+find "${HOME}/.zsh_history_bkp" -type f -mtime +1 -exec rm {} \+
+
+echo "Sleeping for 1 sec..."
+sleep 1
+
+echo "Writing history to file"
+fc -W
+echo "Sourcing .zshrc"
+# shellcheck source=../.zshrc
+source "${HOME}/.zshrc"
+
+echo "Sourcing .tmux.conf"
+# shellcheck source=../tmux/.tmux.conf
+tmux source "${HOME}/.tmux.conf"
+
+
+echo "Synchronizing ZSH history to local computers..."
+python3 "${HOME}/dotfiles/scripts/zsh_history_sync.py"
+sleep 5
+
+echo "Running brew update"
+brew update
+echo "Running brew upgrade"
+brew upgrade
+echo "Running omz update"
+omz update
+echo "Running brew cleanup"
+brew cleanup
+
+echo "Running uv self update"
+uv self update
+echo "Running uv upgrade tools"
+uv tool upgrade --all
+echo "Running uv python upgrade"
+uv python upgrade
+
+echo "Running npm upgrade for global packages: gemini Claude Code npm prettier corepack"
+npm -g upgrade @google/gemini-cli @anthropic-ai/claude-code npm prettier corepack
+echo "Running Bun upgrade"
+bun upgrade
+
+echo "Sleeping for 1 sec..."
+sleep 1

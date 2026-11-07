@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+failures=()
+updated=0
+dirty=0
+non_repository=0
+repositories_file=''
+
+fail() {
+  failures+=("$1 (exit $2)")
+  printf 'Failed: %s (exit %s); continuing.\n' "$1" "$2" >&2
+}
+
+# Invoked by the EXIT trap, including handled setup failures.
+# shellcheck disable=SC2329
+finish() {
+  local result=$? item
+  trap - EXIT
+  if [[ -n "$repositories_file" ]]; then
+    rm -f -- "$repositories_file" || fail 'repository list cleanup' "$?"
+  fi
+  printf '\npullall summary: %s updated, %s dirty, %s non-repository, %s failed.\n' \
+    "$updated" "$dirty" "$non_repository" "${#failures[@]}"
+  for item in ${failures[@]+"${failures[@]}"}; do
+    printf '  FAILED: %s\n' "$item"
+  done
+  if (( ${#failures[@]} && result == 0 )); then result=1; fi
+  exit "$result"
+}
+trap 'finish' EXIT
+trap 'fail "interrupted; remaining repositories not attempted" 130; exit 130' INT
+trap 'fail "terminated; remaining repositories not attempted" 143; exit 143' TERM
+
+# GNU coreutils supplies the bounded timeout used on Linux.
+# Refuse a missing or incompatible utility rather than doing unbounded pulls.
+timeout_command=''
+for candidate in timeout; do
+  if command -v "$candidate" >/dev/null 2>&1 &&
+    [[ "$("$candidate" --version 2>/dev/null)" == *'GNU coreutils'* ]]; then
+    timeout_command="$candidate"
+    break
+  fi
+done
+if [[ -z "$timeout_command" ]]; then
+  fail 'GNU timeout required (coreutils); no repositories attempted' 1
+  exit 1
+fi
+
+pull_repository() {
+  local repository=$1 required=${2:-0} status result
+
+  # A .git file is also a checkout (worktree/submodule). Do not mistake an
+  # ordinary child directory inside a parent repository for its own checkout.
+  if [[ ! -e "$repository/.git" && ! -L "$repository/.git" ]]; then
+    if (( required )); then
+      fail "required checkout missing: $repository" 1
+    else
+      printf 'Skipping %s (non-repository).\n' "$repository"
+      (( non_repository += 1 ))
+    fi
+    return
+  fi
+  if status="$(git -C "$repository" status --porcelain)"; then
+    if [[ -n "$status" ]]; then
+      printf 'Skipping %s (local changes).\n' "$repository"
+      (( dirty += 1 ))
+      return
+    fi
+  else
+    fail "inspection: $repository" "$?"
+    return
+  fi
+
+  printf '%s\n' "$repository"
+  # No --foreground: GNU timeout signals the subprocess group as well.
+  if "$timeout_command" --signal=TERM --kill-after=5s 60s git -C "$repository" pull --all --prune --ff-only; then
+    (( updated += 1 ))
+  else
+    result=$?
+    if (( result == 124 )); then
+      fail "pull timeout after 60s: $repository" "$result"
+    elif (( result == 137 )); then
+      # GNU timeout cannot distinguish its KILL escalation from an external KILL.
+      fail "pull timeout or SIGKILL (60s + up to 5s grace): $repository" "$result"
+    else
+      fail "pull: $repository" "$result"
+    fi
+  fi
+  prline
+}
+
+# HOME is resolved at runtime for the current Linux user.
+pull_repository "${HOME}/dotfiles" 1
+
+if ! repositories_file=$(mktemp "${TMPDIR:-/tmp}/pullall.XXXXXX"); then
+  fail 'repository list creation; projects not attempted' 1
+  exit 1
+fi
+if [[ -d "${PROJECTS_DIR:-}" ]]; then
+  # Search one extra level in organizational directories, never inside a checkout.
+  # Match the .git directory/file/symlink check used by pull_repository.
+  if find "${PROJECTS_DIR}/" -maxdepth 2 -mindepth 1 -type d -print0 \
+    \( -exec test -e '{}/.git' \; -o -exec test -L '{}/.git' \; \) -prune \
+    > "$repositories_file"; then
+    while IFS= read -r -d '' repository; do
+      pull_repository "$repository"
+    done < "$repositories_file"
+  else
+    fail "project enumeration: $PROJECTS_DIR" "$?"
+  fi
+else
+  fail "projects directory unavailable: ${PROJECTS_DIR:-<unset>}" 1
+fi
+
+exit 0

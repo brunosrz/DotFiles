@@ -1,0 +1,43 @@
+# shellcheck disable=all
+theme = omtheme
+
+# Font
+font-family = "FiraCode Nerd Font"
+font-size = 24
+# Disable Ligatures completely
+font-feature = -calt
+font-feature = -dlig
+font-feature = -liga
+
+
+# Mouse
+mouse-hide-while-typing = true
+
+# Window
+gtk-single-instance = true
+gtk-tabs-location = bottom
+gtk-wide-tabs = false
+window-padding-x = 16,8
+window-padding-y = 4,4
+window-padding-balance = true
+window-decoration = true
+window-theme = ghostty
+background-opacity = 0.85
+background-blur = true
+
+# Novo atalho: Minimiza a janela em vez de usar o toggle_quick_terminal
+# O AltTab detecta perfeitamente janelas minimizadas
+# keybind = global:cmd+grave_accent=minimize
+
+# Other
+# copy-on-select = clipboard
+# shell-integration-features = cursor,sudo,no-title
+cursor-style = block
+cursor-style-blink = true
+
+# Quick terminal
+quick-terminal-size = 50%,100%
+quick-terminal-position = top
+
+# Binds Command + ` to toggle the Quick Terminal globally
+keybind = global:cmd+shift+'=toggle_quick_terminal

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+MODEL="${MODEL:?'Variable $MODEL not found'}"
+MODEL_REASONING="${LOCAL_MODEL_REASONING:?'Variable $LOCAL_MODEL_REASONING not found'}"
+
+# ollama launch claude --model "${MODEL}" -- \
+#   --strict-mcp-config --setting-sources user \
+#   --permission-mode acceptEdits \
+#   --allowedTools "WebSearch" "Bash" \
+#   --tools "WebSearch" "Bash" \
+#   --verbose --no-session-persistence --effort high -p -
+
+exec pi --no-session -p \
+  --model "ollama/${MODEL}:${MODEL_REASONING}"
+

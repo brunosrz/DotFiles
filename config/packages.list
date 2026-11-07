@@ -1,0 +1,211 @@
+# Package catalog: selectors provider package [option]
+# Selectors: platform or package manager from install-platforms.list.
+# apt shares packages between Debian and Ubuntu.
+# Providers: native package managers and Homebrew.
+# Optional command probes are supported for LFS Homebrew rows.
+# No inline comments.
+# Keep shared packages on one row; distro-specific names need separate rows.
+# Consumed by install.sh. See docs/installation.md.
+
+# native
+apt,fedora,arch native aria2
+apt,fedora native autoconf
+apt,fedora native automake
+arch native base-devel
+apt native blt-dev
+apt native build-essential
+arch native bzip2
+fedora native bzip2-devel
+apt,fedora,arch native cmake
+apt,fedora,arch native curl
+arch native expat
+fedora,arch native fastfetch
+arch native fd
+apt,fedora native fd-find
+apt,arch native ffmpeg
+fedora native ffmpeg-free
+apt native fonts-firacode
+apt native fonts-jetbrains-mono
+fedora native gcc
+fedora native gcc-c++
+arch native gdbm
+fedora native gdbm-devel
+apt,fedora,arch native gettext
+apt,fedora,arch native flatpak
+apt,fedora,arch native git
+fedora native glibc-langpack-en
+apt,fedora,arch native htop
+fedora,arch native just
+fedora native libatomic
+apt native libbz2-dev
+debian native libexpat1-dev
+debian native libffi-dev
+debian native libncurses-dev
+arch native libffi
+fedora native libffi-devel
+apt native libgdbm-dev
+apt native liblzma-dev
+arch native libnsl
+apt native libreadline-dev
+apt native libsqlite3-dev
+apt native libssl-dev
+apt,fedora native libtool
+apt native libtool-bin
+arch native libxcrypt
+apt,fedora,arch native llvm
+apt native locales
+apt,fedora native make
+apt,fedora,arch native nano
+arch native ncurses
+fedora native ncurses-devel
+arch native ninja
+apt,fedora native ninja-build
+apt,fedora,arch native openssl
+fedora native openssl-devel
+fedora native patch
+apt,fedora,arch native pkgconf
+arch native python
+apt native python3-dev
+fedora native python3-devel
+arch native readline
+fedora native readline-devel
+apt,fedora,arch native ripgrep
+fedora,arch native sqlite
+fedora native sqlite-devel
+apt native sqlite3
+apt,fedora,arch native tcl
+apt native tcl-dev
+fedora native tcl-devel
+apt,fedora,arch native tk
+apt native tk-dev
+fedora native tk-devel
+fedora,arch native tmux
+apt,fedora,arch native vlc
+apt,fedora,arch native tree
+apt,fedora,arch native unzip
+fedora,arch native util-linux
+ubuntu native watch
+debian native procps
+apt,fedora,arch native wget
+arch native xz
+fedora native xz-devel
+arch native zlib
+fedora native zlib-devel
+apt native zlib1g-dev
+apt,fedora,arch native zsh
+arch native ghostty
+arch native zstd
+
+# Alpine uses native musl builds, including the editor's compiled tools.
+alpine native bash
+alpine native bat
+alpine native build-base
+alpine native ca-certificates
+alpine native curl
+alpine native fastfetch
+alpine native flatpak
+alpine native fd
+alpine native font-meslo-nerd
+alpine native fzf
+alpine native git
+alpine native htop
+alpine native nodejs
+alpine native npm
+alpine native python3
+alpine native ripgrep
+alpine native rsync
+alpine native ruff
+alpine native rust-analyzer
+alpine native shadow
+alpine native shellcheck
+alpine native taplo
+alpine native tmux
+alpine native vlc
+alpine native unzip
+alpine native uv
+alpine native wget
+alpine native wl-clipboard
+alpine native xclip
+alpine native zsh
+
+# LFS: skip direct formula requests when the command exists in host paths.
+# Keep these rows separate: their optional fourth field is a command probe,
+# Homebrew still owns transitive dependencies.
+lfs brew aria2 aria2c
+lfs brew autoconf
+lfs brew automake
+lfs brew bash
+lfs brew bat
+lfs brew btop
+lfs brew cmake
+lfs brew curl
+lfs brew fastfetch
+lfs brew fd
+lfs brew ffmpeg
+lfs brew fzf
+lfs brew gcc
+lfs brew gettext
+lfs brew gh
+lfs brew git
+lfs brew glow
+lfs brew hf
+lfs brew htop
+lfs brew imagemagick magick
+lfs brew jq
+lfs brew just
+lfs brew lazygit
+lfs brew llvm clang
+lfs brew make
+lfs brew nano
+lfs brew ninja
+lfs brew node
+lfs brew pandoc
+lfs brew gpatch patch
+lfs brew pkgconf pkg-config
+lfs brew prettier
+lfs brew ripgrep rg
+lfs brew rsync
+lfs brew rtk
+lfs brew shellcheck
+lfs brew tmux
+lfs brew trash-cli trash-put
+lfs brew tree
+lfs brew unzip
+lfs brew watch
+lfs brew wget
+lfs brew woff2 woff2_compress
+lfs brew zsh
+
+# tap
+
+# brew
+apt brew asciiquarium
+fedora,arch brew bash-completion@2
+apt,fedora,arch brew bat
+apt brew btop
+apt brew cbonsai
+apt brew chafa
+apt brew cmatrix
+apt brew fastfetch
+apt brew font-fira-code-nerd-font
+apt,fedora,arch brew fzf
+apt brew gcc
+apt,fedora,arch brew gh
+apt,fedora,arch brew glow
+apt,fedora,arch brew hf
+apt brew imagemagick
+apt brew just
+apt,fedora,arch brew kitty
+apt,fedora,arch brew lazygit
+apt brew nyancat
+apt brew p7zip
+apt brew pandoc
+apt brew pipes-sh
+apt,fedora,arch brew rtk
+apt,fedora,arch brew shellcheck
+apt,fedora,arch brew tmux
+apt,fedora,arch brew trash-cli
+apt brew vhs
+apt,fedora,arch brew woff2
+
+

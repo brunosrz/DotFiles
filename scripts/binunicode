@@ -1,0 +1,264 @@
+#!/usr/bin/env python3.14
+# Copyright (c) 2026 brunosrz
+
+"""Convert data among Unicode text, binary bytes, and hexadecimal bytes."""
+
+import argparse
+import re
+import sys
+import textwrap
+from enum import Enum
+from typing import Literal
+
+BINARY_BYTE_RE = re.compile(r"^[01]{8}(?:\s+[01]{8})*$")
+HEX_BYTE_RE = re.compile(r"^[0-9a-fA-F]{2}(?:\s+[0-9a-fA-F]{2})*$")
+
+DataFormat = Literal["binary", "hex", "unicode"]
+
+
+class InputSource(Enum):
+  STDIN = "stdin"
+
+
+InputValue = str | InputSource | None
+
+
+class Args(argparse.Namespace):
+  binary: InputValue
+  hexadecimal: InputValue
+  output: DataFormat
+  unicode: InputValue
+
+
+def parse_format(value: str) -> DataFormat:
+  aliases: dict[str, DataFormat] = {
+    "b": "binary",
+    "bin": "binary",
+    "binary": "binary",
+    "x": "hex",
+    "hex": "hex",
+    "hexadecimal": "hex",
+    "u": "unicode",
+    "unicode": "unicode",
+  }
+
+  try:
+    return aliases[value.lower()]
+  except KeyError:
+    msg = "expected b/bin/binary, x/hex/hexadecimal, or u/unicode"
+    raise argparse.ArgumentTypeError(msg) from None
+
+
+def make_parser() -> argparse.ArgumentParser:
+  parser = argparse.ArgumentParser(
+    prog="binunicode",
+    description=textwrap.dedent(
+      """
+            Convert data among Unicode text, binary byte notation, and
+            hexadecimal byte notation.
+
+            Choose exactly one input format with -b, -x, or -u, then choose the
+            output format with -o. Input is never auto-detected.
+            """
+    ).strip(),
+    epilog=textwrap.dedent(
+      """
+            FORMATS
+              b, binary   Bytes written as whitespace-separated 8-bit groups.
+                          Example: 01101100 01110101 01101001 01111010
+
+              x, hex      Bytes written as whitespace-separated two-digit hex
+                          groups. Input is case-insensitive; output is lowercase.
+                          Example: 6c 75 69 7a
+
+              u, unicode  Unicode text. Text is encoded to or decoded from raw
+                          bytes using UTF-8.
+
+            INPUT
+              Put the value directly after its format flag:
+
+                binunicode -u 'brunosrz' -o x
+
+              Omit the value to read it from stdin instead:
+
+                printf 'brunosrz' | binunicode -u -o x
+
+              Stdin is read exactly as received. A newline added by echo becomes
+              part of Unicode input, so prefer printf when that is not wanted.
+
+              If a direct value starts with "-", attach it with "=":
+
+                binunicode --unicode='-value' -o x
+
+            CONVERSION MODEL
+              Unicode input -> UTF-8 bytes -> selected output notation
+              Byte notation -> raw bytes   -> selected output format
+
+              This supports binary <-> Unicode, hex <-> Unicode, and
+              binary <-> hex. Unicode output fails when the input bytes are not
+              valid UTF-8. Converting a format to itself is also allowed and
+              normalizes byte spacing and hexadecimal letter case.
+
+            EXAMPLES: ALL SIX DIRECTIONS
+              Unicode -> hex
+                binunicode -u 'brunosrz' -o x
+                # 6c 75 69 7a
+
+              Hex -> Unicode
+                binunicode -x '6c 75 69 7a' -o u
+                # brunosrz
+
+              Unicode -> binary
+                binunicode -u 'A' -o b
+                # 01000001
+
+              Binary -> Unicode
+                binunicode -b '01000001' -o u
+                # A
+
+              Hex -> binary
+                binunicode -x '41 ff' -o b
+                # 01000001 11111111
+
+              Binary -> hex
+                binunicode -b '01000001 11111111' -o x
+                # 41 ff
+
+            OUTPUT FORMAT NAMES
+              -o and --output (also --to) accept either short or full names:
+              b/bin/binary, x/hex/hexadecimal, or u/unicode.
+            """
+    ),
+    formatter_class=argparse.RawDescriptionHelpFormatter,
+  )
+
+  input_group = parser.add_mutually_exclusive_group(required=True)
+  input_group.add_argument(
+    "-b",
+    "--bin",
+    "--binary",
+    dest="binary",
+    nargs="?",
+    const=InputSource.STDIN,
+    metavar="BYTES",
+    help="read binary byte groups from BYTES, or from stdin if omitted",
+    type=str,
+  )
+  input_group.add_argument(
+    "-x",
+    "--hex",
+    "--hexadecimal",
+    dest="hexadecimal",
+    nargs="?",
+    const=InputSource.STDIN,
+    metavar="BYTES",
+    help="read hexadecimal byte groups from BYTES, or stdin if omitted",
+    type=str,
+  )
+  input_group.add_argument(
+    "-u",
+    "--unicode",
+    dest="unicode",
+    nargs="?",
+    const=InputSource.STDIN,
+    metavar="TEXT",
+    help="read Unicode from TEXT, or from stdin if omitted",
+    type=str,
+  )
+  parser.add_argument(
+    "-o",
+    "--output",
+    "--to",
+    required=True,
+    type=parse_format,
+    metavar="FORMAT",
+    help=("output format: b/bin/binary, x/hex/hexadecimal, or u/unicode"),
+  )
+
+  return parser
+
+
+def read_stdin() -> str | None:
+  """Read stdin verbatim when data is piped or redirected."""
+  if sys.stdin.isatty():
+    return None
+
+  return sys.stdin.read()
+
+
+def get_input(args: Args) -> tuple[DataFormat, str]:
+  selected_inputs: list[tuple[DataFormat, InputValue]] = [
+    ("binary", args.binary),
+    ("hex", args.hexadecimal),
+    ("unicode", args.unicode),
+  ]
+  selected_inputs = [
+    (data_format, value) for data_format, value in selected_inputs if value is not None
+  ]
+
+  if len(selected_inputs) != 1:
+    msg = "choose exactly one input format: -b, -x, or -u"
+    raise ValueError(msg)
+
+  data_format, value = selected_inputs[0]
+  if value is InputSource.STDIN:
+    stdin_value = read_stdin()
+    if stdin_value is None:
+      msg = f"{data_format} input is missing; pass a value or pipe stdin"
+      raise ValueError(msg)
+    return data_format, stdin_value
+
+  if not isinstance(value, str):
+    # main() handles all unreadable input as ValueError for argparse diagnostics.
+    msg = "the input value could not be read"
+    raise ValueError(msg)  # noqa: TRY004
+
+  return data_format, value
+
+
+def input_to_bytes(data_format: DataFormat, value: str) -> bytes:
+  if data_format == "unicode":
+    return value.encode("utf-8")
+
+  if data_format == "binary":
+    if not BINARY_BYTE_RE.fullmatch(value.strip()):
+      msg = "binary input must use whitespace-separated 8-bit groups"
+      raise ValueError(msg)
+    return bytes(int(byte, 2) for byte in value.split())
+
+  if not HEX_BYTE_RE.fullmatch(value.strip()):
+    msg = "hexadecimal input must use whitespace-separated two-digit byte groups"
+    raise ValueError(msg)
+  return bytes(int(byte, 16) for byte in value.split())
+
+
+def bytes_to_output(data_format: DataFormat, value: bytes) -> str:
+  if data_format == "unicode":
+    return value.decode("utf-8")
+
+  if data_format == "binary":
+    return " ".join(f"{byte:08b}" for byte in value)
+
+  return " ".join(f"{byte:02x}" for byte in value)
+
+
+def convert(input_format: DataFormat, output_format: DataFormat, value: str) -> str:
+  return bytes_to_output(output_format, input_to_bytes(input_format, value))
+
+
+def main() -> int:
+  parser = make_parser()
+  args = parser.parse_args(namespace=Args())
+
+  try:
+    input_format, value = get_input(args)
+    result = convert(input_format, args.output, value)
+  except ValueError as error:
+    parser.error(f"the input could not be converted: {error}")
+
+  print(result)
+  return 0
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())

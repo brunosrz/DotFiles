@@ -1,0 +1,27 @@
+# Colors from omxterm/themes/omtheme.json
+
+# Normal
+palette = 0=#000000
+palette = 1=#ff80aa
+palette = 2=#00ffbf
+palette = 3=#ffd480
+palette = 4=#80aaff
+palette = 5=#e2a1f7
+palette = 6=#80d4ff
+palette = 7=#f0f0ff
+
+# Bright
+palette = 8=#505068
+palette = 9=#ff99bb
+palette = 10=#66ffd9
+palette = 11=#fee59a
+palette = 12=#99bbff
+palette = 13=#ebb4fd
+palette = 14=#99ddff
+palette = 15=#ffffff
+
+background = #000000
+foreground = #f0f0ff
+cursor-color = #f0f0ff
+selection-background = #505064
+selection-foreground = #f0f0ff

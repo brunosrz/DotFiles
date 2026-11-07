@@ -1,0 +1,30 @@
+#!/bin/sh
+
+# Misc
+alias gitlog='git log --graph --pretty=format:"%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset" --abbrev-commit --all'
+alias pipupgrade="pip freeze | sed -e 's/==.*//' | xargs pip install --upgrade"
+alias pipdeleteall='pip freeze | xargs pip uninstall -y'
+
+# Git
+alias gitreset='git add . && git reset --hard'
+
+# Kill
+alias killcode='pkill -9 -f "Visual Studio Code"'
+alias killchrome='pkill -9 -f "Google Chrome"'
+alias killnode='pkill -9 -f node'
+alias killpython='pkill -9 -f python'
+alias killffmpeg='pkill -9 -f ffmpeg'
+alias killchromecode='killcode ; killchrome'
+
+# Linux
+alias sudo='sudo ' # this is needed to use your aliases with sudo
+alias s='sudo'     # this is needed to use your aliases with sudo
+
+# Softwares
+alias brewupdate='brew update ; brew upgrade ; omz update ; brew cleanup'
+alias zs='. ~/.zshenv ; . ~/.zshrc'  # recarregar config rápido
+alias brewcheck='brew leaves | sort'
+
+# Tree ignorando .git, __pycache__, node_modules, .venv, dist, .DS_Store
+alias tre="tree --prune -a -C -I '__pycache__|node_modules|.git|.venv|dist|.DS_Store|*.egg*|.pytest_cache|.ruff_cache'"
+alias j="just"

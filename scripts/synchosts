@@ -1,0 +1,364 @@
+#!/usr/bin/env zsh
+
+# This is a personal, deliberately editable sync script—not a fixed deployment
+# pipeline. Hosts, directories, and steps may change temporarily to bootstrap a
+# machine or perform a one-off sync; those edits may be committed or reset later.
+# Do not require a clean dotfiles checkout or treat the current lists as an API.
+
+failures=()
+blocked=()
+succeeded=0
+report_failure() {
+  failures+=("$1 (exit $2)")
+  print -u2 -r -- "Failed: ${failures[-1]}; continuing independent work."
+}
+
+script_dir="${0:A:h}"
+host_runner="$script_dir/run_all_hosts"
+sync_auth=0
+skip_pull=0
+host_args=()
+for argument in "$@"; do
+  if [[ "$argument" == '--sync-auth' ]]; then
+    sync_auth=1
+  elif [[ "$argument" == '--skip-pull' ]]; then
+    skip_pull=1
+  else
+    host_args+=("$argument")
+  fi
+done
+set -- "${host_args[@]}"
+if (( $# == 1 )) && [[ "$1" == -h || "$1" == --help ]]; then
+  print -r -- "Usage: ${0:t} [--skip-pull] [--sync-auth] [--additional-hosts HOST [HOST ...]]"
+  print -r -- 'Merge the main fleet, then publish to it and any receive-only additional hosts.'
+  print -r -- '--skip-pull skips Git repository updates (pullall), not main-host file collection.'
+  print -r -- '--sync-auth also publishes Pi/Codex auth files from this caller to trusted peers.'
+  print -r -- 'Keep consumers idle. Auth is never collected; absent files do not log peers out.'
+  exit 0
+fi
+tmux_stage=''
+finish() {
+  local result=$? item
+  trap - EXIT
+  if [[ -n "$tmux_stage" && -d "$tmux_stage" ]]; then
+    "${trash_command[@]}" "$tmux_stage" || report_failure "tmux stage cleanup: $tmux_stage" "$?"
+  fi
+  print -r -- "synchosts summary: $succeeded successful operations, ${#failures} failed, ${#blocked} blocked."
+  for item in "${failures[@]}"; do print -r -- "  FAILED: $item"; done
+  for item in "${blocked[@]}"; do print -r -- "  BLOCKED: $item"; done
+  if (( ${#failures} && result == 0 )); then result=1; fi
+  exit "$result"
+}
+trap finish EXIT
+trap 'report_failure "interrupted (publication may be incomplete)" 130; exit 130' INT
+trap 'report_failure "terminated (publication may be incomplete)" 143; exit 143' TERM
+run_step() {
+  local label="$1" result
+  shift
+  if "$@"; then
+    (( succeeded += 1 ))
+    return 0
+  else
+    result=$?
+    report_failure "$label" "$result"
+    return "$result"
+  fi
+}
+# The runner's editable default list is the single main-fleet definition.
+# Validate all destinations separately; temporary additions are never sources.
+if main_output="$("$host_runner" --list)"; then
+  main_hosts=("${(@f)main_output}")
+else
+  result=$?
+  report_failure 'main host list' "$result"
+  blocked+=('all synchronization: main host list unavailable')
+  exit "$result"
+fi
+if host_output="$("$host_runner" --list "$@")"; then
+  sync_hosts=("${(@f)host_output}")
+else
+  result=$?
+  report_failure 'host list' "$result"
+  blocked+=('all synchronization: invalid or unavailable host list')
+  exit "$result"
+fi
+if ! local_host="$(hostname -s)"; then
+  report_failure 'local hostname' 1
+  blocked+=('all synchronization: local host unknown')
+  exit 1
+fi
+local_is_main=0
+for host in "${main_hosts[@]}"; do
+  [[ "${host:l}" != "${local_host:l}" ]] || local_is_main=1
+done
+if (( ! local_is_main )); then
+  print -u2 -r -- 'Run synchosts from the main fleet, or add this machine to hosts in run_all_hosts first.'
+  report_failure 'caller is not in the main fleet' 2
+  blocked+=('all synchronization: receive-only machines cannot publish')
+  exit 2
+fi
+peers=()
+for host in "${sync_hosts[@]}"; do
+  [[ "${host:l}" == "${local_host:l}" ]] || peers+=("$host")
+done
+sync_hosts=("${peers[@]}")
+main_peers=()
+additional_peers=()
+for host in "${sync_hosts[@]}"; do
+  if (( ${main_hosts[(Ie)$host]} )); then
+    main_peers+=("$host")
+  else
+    additional_peers+=("$host")
+  fi
+done
+
+if command -v trash >/dev/null 2>&1; then
+  trash_command=(trash)
+elif command -v gio >/dev/null 2>&1; then
+  trash_command=(gio trash --)
+else
+  trash_command=()
+  report_failure 'tmux staging requires trash or gio' 1
+fi
+
+# An executed script has no interactive history to flush.
+if [[ -o interactive ]]; then
+  run_step 'local history flush' fc -W
+fi
+
+# Select rsync explicitly without sourcing .zshrc or changing the shell's PATH.
+rsync_bin="${RSYNC_BIN:-rsync}"
+# SSH shells have the same PATH issue; this environment is only for remote rsync.
+rsync_remote='rsync'
+
+# Ordinary sync never stops services or prunes their state. Idle maintenance
+# remains a separate explicit operation with its own guards in this script.
+history_ready=0
+if run_step 'history merge (offline peers are optional)' "$script_dir/zsh_history_sync.py"; then
+  history_ready=1
+fi
+# Publish the default server, not an incidental custom/agent socket inherited
+# from the terminal running this command. Never export an old save after failure.
+tmux_saved=0
+if run_step 'tmux save' env -u TMUX -u TMUX_PANE "$script_dir/tmux-lazy" save --quiet --if-running; then
+  tmux_saved=1
+fi
+
+if (( skip_pull )); then
+  print -r -- 'Skipping Git updates (--skip-pull); file synchronization remains enabled.'
+else
+  run_step 'pullall' "$host_runner" "$@" -- '. ~/.zshrc ; pullall'
+fi
+
+echo
+prline
+
+project_excludes=(
+  --exclude='.git'
+  --exclude='*.db'
+  --exclude='*.db-*'
+  --exclude='*.sqlite'
+  --exclude='*.sqlite-*'
+  --exclude='*.sqlite3'
+  --exclude='*.sqlite3-*'
+  --exclude='/omnivoicetts/data/'
+  --exclude='/omnivoicetts/output/'
+  --exclude='/omnivoicetts/outputs/'
+  --exclude='/loudterm/output/'
+  --exclude='.cache/'
+  --exclude='.astro/'
+  --exclude='node_modules/'
+  --exclude='.omnews-data/'
+  --exclude='otaviomiranda.com.br/run_dir/'
+  --exclude='dist/'
+  --exclude='.venv/'
+  --exclude='venv/'
+  --exclude='__pycache__/'
+  --exclude='.pytest_cache/'
+  --exclude='.mypy_cache/'
+  --exclude='.ruff_cache/'
+  --exclude='*.ephemeral-runs/'
+)
+
+# Paths are relative to each machine's own home, never the sender's absolute home.
+projects_directory='Desktop/tutoriais_e_cursos'
+tmux_directory='.local/share/tmux/lazy/'
+# Copy whole roots with the shared exclusions; only known auth uses its own flow.
+data_directories=(
+  "$projects_directory" '.agents/skills/' '.ollama/service/'
+  '.pi/' 'sannux-data/' '.config/omxterm/'
+)
+
+# Export only validated portable state, never sockets, locks, focus or runtime files.
+tmux_ready=0
+if (( tmux_saved && ${#trash_command} )); then
+  if tmux_stage="$(mktemp -d "${TMPDIR:-/tmp}/synchosts-tmux-lazy.XXXXXX")"; then
+    tmux_stage="${tmux_stage:A}"
+    if run_step 'tmux export' env -u TMUX -u TMUX_PANE "$script_dir/tmux-lazy" export "$tmux_stage/snapshot"; then
+      tmux_ready=1
+    fi
+  else
+    report_failure 'tmux staging directory' "$?"
+  fi
+fi
+(( tmux_ready )) || blocked+=('tmux publication: save or staging unavailable')
+
+# Usage: sync_home <home-relative directory> <push:host|pull:host> [rsync options...]
+sync_home() {
+  local directory="$1" route="$2"
+  local host="${route#*:}" source destination
+  local copy_flags=-havzu
+  shift 2
+  (( ${sync_hosts[(Ie)$host]} )) || return 0
+
+  case "$route" in
+    push:*)
+      source="$HOME/${directory%/}/"
+      if (( ! ${main_hosts[(Ie)$host]} )); then
+        # The main fleet owns additional destinations, even when their files
+        # are newer or have identical size/mtime but different contents.
+        copy_flags=-havzc
+      fi
+      if [[ "$directory" == "$tmux_directory" ]]; then
+        (( tmux_ready )) || return 1
+        source="$tmux_stage/snapshot/state.json"
+        copy_flags=-havz
+      fi
+      destination="$host:~/$directory"
+      ;;
+    pull:*)
+      source="$host:~/${directory%/}/"
+      destination="$HOME/${directory%/}/"
+      mkdir -p -- "$destination" || return $?
+      ;;
+    *)
+      print -u2 -- "Invalid sync route: $route"
+      return 1
+      ;;
+  esac
+
+  # Empty peers can contribute nothing and still receive the collected result.
+  # Expand ~ on the peer; never send the caller's absolute home.
+  if ! "$host_runner" --host "$host" --no-tty "mkdir -p -- ~/${(qq)directory}"; then
+    print -u2 -- "Cannot prepare directory on $host: ~/$directory; skipping this transfer."
+    return 1
+  fi
+  "$rsync_bin" "$copy_flags" --rsync-path="$rsync_remote" \
+    --progress --stats "$@" "$source" "$destination"
+}
+
+sync_data_home() {
+  local directory="$1" route="$2"
+  local -a excludes=("${project_excludes[@]}")
+  if [[ "$directory" == "$projects_directory" ]]; then
+    excludes+=(
+      --exclude='tutoriais_e_cursos/'
+      --exclude='/omxterm-issue-278/'
+      --exclude='/*/release/'
+      --exclude='.pi' --exclude='.codex' --exclude='.claude'
+    )
+  elif [[ "$directory" == '.pi/' ]]; then
+    excludes+=(--exclude='/agent/auth.json')
+  elif [[ "$directory" == 'sannux-data/' ]]; then
+    # Completed DB backups travel; live DBs and sidecars keep the shared filters.
+    # The operator keeps these snapshots and other sources idle during sync.
+    excludes=(
+      --exclude='/workspaces/'
+      --exclude='/worktrees/'
+      --exclude='/backups/fedora-network/'
+      --include='/backups/**.db'
+      --include='/backups/**.sqlite'
+      --include='/backups/**.sqlite3'
+      "${excludes[@]}"
+      --exclude='/WIP/'
+      --exclude='/agent-homes/*/.codex/auth.json'
+      --exclude='/agent-homes/*/.pi/agent/auth.json'
+    )
+  fi
+  sync_home "$directory" "$route" "${excludes[@]}"
+}
+
+# Auth is a separate, explicit caller-owned publication, never an mtime merge.
+# rsync stages replacements; no --inplace, --append or --delete is permitted.
+sync_auth_home() {
+  local directory="$1" host="$2"
+  local source="$HOME/${directory%/}/auth.json"
+  if [[ ! -f "$source" || -L "$source" ]]; then
+    print -r -- "Skipping auth $directory: no regular caller auth.json; peer remains unchanged."
+    return 0
+  fi
+  "$host_runner" --host "$host" --no-tty \
+    "umask 077; mkdir -p -- ~/${(qq)directory}" || return $?
+  "$rsync_bin" -havz --rsync-path="$rsync_remote" \
+    --checksum --delay-updates --chmod=F600 \
+    --include='/auth.json' --exclude='*' \
+    "$HOME/${directory%/}/" "$host:~/$directory"
+}
+
+# Complete collection before publishing collected data. A failed pull leaves
+# the caller potentially partially updated, but must not spread that partial copy.
+# Keep a global barrier: projects and skills can depend on one another. The
+# caller-only tmux export below is independent of this collection.
+collection_failed=0
+for directory in "${data_directories[@]}"; do
+  for host in "${main_peers[@]}"; do
+    if sync_data_home "$directory" "pull:$host"; then
+      (( succeeded += 1 ))
+    else
+      report_failure "pull $host $directory" "$?"
+      collection_failed=1
+    fi
+  done
+done
+if (( collection_failed )); then
+  blocked+=('data publication to all peers: collection incomplete; local data may be partial')
+else
+  for directory in "${data_directories[@]}"; do
+    for host in "${sync_hosts[@]}"; do
+      if sync_data_home "$directory" "push:$host"; then
+        (( succeeded += 1 ))
+      else
+        report_failure "push $host $directory" "$?"
+      fi
+    done
+  done
+  # Main histories retain their existing collection/merge workflow. Temporary
+  # destinations receive that merged file and never supply history of their own.
+  if (( history_ready )); then
+    for host in "${additional_peers[@]}"; do
+      run_step "history push $host" "$rsync_bin" -havz \
+        --rsync-path="$rsync_remote" --checksum --delay-updates --chmod=F600 \
+        "$HOME/.zsh_history" "$host:~/.zsh_history"
+    done
+  elif (( ${#additional_peers} )); then
+    blocked+=('additional-host history publication: history merge failed')
+  fi
+  if (( sync_auth )); then
+    print -r -- 'Publishing caller-owned Pi/Codex credentials; consumers must remain idle.'
+    auth_directories=('.codex/' '.pi/agent/')
+    for auth_file in \
+      "$HOME"/sannux-data/agent-homes/*/.codex/auth.json(N.) \
+      "$HOME"/sannux-data/agent-homes/*/.pi/agent/auth.json(N.); do
+      [[ "$auth_file" == */*.ephemeral-runs/* ]] && continue
+      auth_directory="${auth_file:h}"
+      auth_directories+=("${auth_directory#"$HOME"/}/")
+    done
+    for host in "${sync_hosts[@]}"; do
+      for directory in "${auth_directories[@]}"; do
+        run_step "auth push $host $directory" sync_auth_home "$directory" "$host"
+      done
+    done
+  fi
+fi
+
+# Publish only the caller's snapshot, not a merge. Delay replacement until the
+# transfer completes; omit -u so newer peer state cannot win (rsync has no
+# --no-update option). Other data transfers retain their existing -u behavior.
+# Never clear the destination: its other files belong to the peer's live runtime.
+if (( tmux_ready )); then
+  for host in "${sync_hosts[@]}"; do
+    run_step "tmux push $host" sync_home "$tmux_directory" "push:$host" \
+      --delay-updates --checksum
+  done
+fi
+exit 0
