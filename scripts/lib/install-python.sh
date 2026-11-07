@@ -16,7 +16,7 @@ configure_install_python() {
       # updateall uses uv self update, which requires the standalone installation.
       PYTHON_SETUP_STEP="Remove Homebrew uv"
       if brew list --formula uv > /dev/null 2>&1; then
-        brew uninstall uv || return $?
+        run_install_job "Remove Homebrew uv" brew uninstall uv || return $?
       fi
       export PATH="$HOME/.local/bin:$PATH"
       PYTHON_SETUP_STEP="Install standalone uv"
@@ -30,12 +30,14 @@ configure_install_python() {
     for tool in pre-commit pyright mypy ruff ty deptry pip-check-reqs scons tavily-cli; do
       if ! grep -q "^$tool " <<< "$installed_tools"; then
         PYTHON_SETUP_STEP="Install $tool with uv"
-        uv tool install "$tool" --python /usr/bin/python3 \
+        run_install_job "Install Python tool $tool" \
+          uv tool install "$tool" --python /usr/bin/python3 \
           --no-python-downloads || return $?
       fi
     done
     PYTHON_SETUP_STEP="Sync the dotfiles development environment"
-    UV_PROJECT_ENVIRONMENT="$REPO_DIR/.venv" uv sync \
+    run_install_job "Sync Python project environment" \
+      env UV_PROJECT_ENVIRONMENT="$REPO_DIR/.venv" uv sync \
       --project "$REPO_DIR" --locked --python /usr/bin/python3 \
       --no-python-downloads || return $?
     return 0
@@ -77,7 +79,12 @@ configure_install_python() {
     return 1
   fi
   PYTHON_SETUP_STEP="Install Python $python_version"
-  pyenv install --skip-existing "$python_version" || return $?
+  run_install_job "Install Python $python_version" \
+    pyenv install --skip-existing "$python_version" || return $?
+  if [[ "${LAST_INSTALL_JOB_SKIPPED:-0}" == 1 ]]; then
+    loginfo "Python runtime install skipped; pulando Python-specific setup."
+    return 0
+  fi
   PYTHON_SETUP_STEP="Select global Python $python_version"
   pyenv global "$python_version" || return $?
 
@@ -86,7 +93,7 @@ configure_install_python() {
   for tool in pre-commit pyright mypy ruff ty deptry pip-check-reqs scons tavily-cli; do
     if ! grep -q "^$tool " <<< "$installed_tools"; then
       PYTHON_SETUP_STEP="Install $tool with uv"
-      uv tool install "$tool" || return $?
+      run_install_job "Install Python tool $tool" uv tool install "$tool" || return $?
     fi
   done
 
@@ -95,6 +102,7 @@ configure_install_python() {
   PYTHON_SETUP_STEP="Sync the dotfiles development environment"
   loginfo "Syncing the dotfiles development environment from uv.lock..."
   # Always target this checkout, not the caller's cwd or another active venv.
-  UV_PROJECT_ENVIRONMENT="$REPO_DIR/.venv" uv sync \
+  run_install_job "Sync Python project environment" \
+    env UV_PROJECT_ENVIRONMENT="$REPO_DIR/.venv" uv sync \
     --project "$REPO_DIR" --locked --python "$python_path" || return $?
 }

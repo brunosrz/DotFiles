@@ -11,7 +11,7 @@ configure_install_interaction() {
   exec < /dev/null
   # Keep privilege checks non-interactive even when a controlling TTY exists.
   # This function only affects this installer, not the user's shell.
-  # shellcheck disable=SC2329 # Installed for subsequent sudo calls in install.sh.
+  # shellcheck disable=SC2317,SC2329 # Called indirectly by install jobs.
   sudo() { command sudo -n "$@"; }
 }
 
@@ -127,7 +127,7 @@ install_platform_packages() {
       # Fedora-derived minimal roots need this for downloaded Node binaries.
       # Real LFS without DNF continues to supply its own native runtime libraries.
       if command -v dnf > /dev/null 2>&1; then
-        sudo dnf install -y libatomic || return $?
+        run_install_job "Install libatomic" sudo dnf install -y libatomic || return $?
       fi
       # Inspect only host-managed paths, never an inherited Homebrew/toolchain PATH.
       # Formula dependencies remain Homebrew's responsibility.
@@ -149,14 +149,15 @@ install_platform_packages() {
         type -P cc > /dev/null; then
         runtime_only=1
         # GCC needs startup objects from Brew glibc on compiler-free bases.
-        brew install glibc || return $?
+        run_install_job "Install Homebrew glibc" brew install glibc || return $?
       fi
       if (( ${#brew_packages[@]} )); then
-        brew install "${brew_packages[@]}" || return $?
+        run_install_job "Install Homebrew platform packages" \
+          brew install "${brew_packages[@]}" || return $?
       fi
       if (( runtime_only )); then
         # Also repair an installed GCC whose earlier post-install failed.
-        brew postinstall gcc || return $?
+        run_install_job "Repair Homebrew GCC postinstall" brew postinstall gcc || return $?
       fi
       return 0
       ;;
@@ -180,16 +181,21 @@ install_platform_packages() {
   case "$manager" in
     apk)
       # Use the host's configured repositories; no distro upgrade or glibc layer.
-      run_install_privileged "$platform" apk add "${native_packages[@]}"
+      run_install_job "Install Alpine platform packages" \
+        run_install_privileged "$platform" apk add "${native_packages[@]}"
       return $?
       ;;
     apt)
-      sudo DEBIAN_FRONTEND=noninteractive apt-get update
-      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${native_packages[@]}"
+      run_install_job "APT platform index update" \
+        sudo DEBIAN_FRONTEND=noninteractive apt-get update || return $?
+      run_install_job "Install APT platform packages" \
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+        "${native_packages[@]}" || return $?
       ;;
     dnf)
       # Preserve Asahi/host repositories, kernels, graphics and services.
-      sudo dnf install -y "${native_packages[@]}"
+      run_install_job "Install DNF platform packages" \
+        sudo dnf install -y "${native_packages[@]}" || return $?
       ;;
     pacman)
       # Use the host's existing sync database. Never perform a partial upgrade
@@ -197,10 +203,12 @@ install_platform_packages() {
       if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
         pacman_options+=(--noconfirm)
       fi
-      sudo pacman "${pacman_options[@]}" "${native_packages[@]}"
+      run_install_job "Install Pacman platform packages" \
+        sudo pacman "${pacman_options[@]}" "${native_packages[@]}" || return $?
       ;;
   esac
 
   install_homebrew
-  brew install "${brew_packages[@]}"
+  run_install_job "Install Homebrew platform packages" \
+    brew install "${brew_packages[@]}"
 }
