@@ -11,6 +11,12 @@
   precomposeunicode = true
 [pull]
   rebase=true
+[credential "https://github.com"]
+  helper =
+  helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+  helper =
+  helper = !gh auth git-credential
 
 # A identidade (user.name / user.email) NÃO fica versionada aqui.
 # Ela vai em ~/.gitconfig.local, que o install.sh cria perguntando o seu
