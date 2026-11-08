@@ -285,6 +285,9 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
   required_commands+=(onboard)
+  case "$(dpkg --print-architecture)" in
+    amd64|arm64) required_commands+=(claude-desktop) ;;
+  esac
 fi
 if [[ "$OP_SYSTEM" == lfs ]]; then
   required_commands+=(brew)
@@ -372,10 +375,59 @@ if [[ "${OM_INSTALL_ASSUME_YES:-0}" == "1" ]]; then
 fi
 
 # Pop!_OS and Ubuntu use APT.
+install_claude_desktop() {
+  local architecture
+  architecture=$(dpkg --print-architecture)
+  case "$architecture" in
+    amd64|arm64) ;;
+    *)
+      loginfo "Claude Desktop não publica pacote para $architecture; pulando."
+      return 0
+      ;;
+  esac
+
+  # Use Anthropic's signed repository so normal APT updates keep the app current.
+  # shellcheck disable=SC2016 # The child Bash validates and installs Anthropic's key.
+  run_install_job "Configure Claude Desktop APT repository" bash -c '
+    set -Eeuo pipefail
+    key_file=$(mktemp)
+    trap '\''rm -f -- "$key_file"'\'' EXIT
+    curl -fsSLo "$key_file" https://downloads.claude.ai/claude-desktop/key.asc
+    fingerprint=$(gpg --show-keys --with-colons "$key_file" |
+      sed -n "s/^fpr:::::::::\\([^:]*\\):/\\1/p" | head -n 1)
+    [[ "$fingerprint" == 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE ]] || {
+      printf "Claude Desktop signing key fingerprint did not match.\\n" >&2
+      exit 1
+    }
+    sudo install -D -o root -g root -m 0644 "$key_file" \
+      /usr/share/keyrings/claude-desktop-archive-keyring.asc
+    printf "%s\\n" \
+      "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" |
+      sudo tee /etc/apt/sources.list.d/claude-desktop.list >/dev/null
+  ' dotfiles-claude-desktop-repository
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Repositório do Claude Desktop pulado; instalação do app também será pulada."
+    return 0
+  fi
+
+  run_install_job "APT index update for Claude Desktop" sudo apt-get update
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Atualização APT do Claude Desktop pulada; instalação do app também será pulada."
+    return 0
+  fi
+
+  if dpkg-query -W -f='${db:Status-Abbrev}' claude-desktop 2>/dev/null | grep -q '^ii'; then
+    logsuccess "Claude Desktop já instalado; pulando."
+  else
+    run_install_job "Install Claude Desktop" sudo apt-get install -y claude-desktop
+  fi
+}
+
 install_apt_platform_packages() {
   local packages=(
     ca-certificates
     curl
+    gnupg
     wget
     git
     build-essential
@@ -427,6 +479,8 @@ install_apt_platform_packages() {
   else
     logsuccess "Pacotes essenciais já instalados; pulando."
   fi
+
+  install_claude_desktop
 
   # Fastfetch is absent from the default Ubuntu 24.04 repositories.
   if ! command -v fastfetch >/dev/null 2>&1; then

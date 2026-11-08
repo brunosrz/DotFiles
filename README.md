@@ -21,6 +21,8 @@ nativo quando disponível; no Pop!_OS/Ubuntu 24.04 ou 26.04, usa o instalador de
 `.deb` compatível.
 pnpm, Prettier, Claude Code, OmniRoute, Wrangler (Cloudflare Workers) e Vercel
 CLI são instalados globalmente pelo Bun; o CLI do OmniRoute é `omniroute`.
+Claude Desktop (beta) é instalado pelo repositório APT oficial em Pop!_OS e
+Ubuntu x86-64/ARM64, com verificação da chave de assinatura.
 Depois da suíte Python, o instalador instala a versão estável mais recente do Go
 quando ainda não estiver presente, configura Rust stable pelo rustup com
 rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com
