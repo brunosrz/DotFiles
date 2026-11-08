@@ -5,7 +5,7 @@
 # shellcheck disable=SC2034 # PYTHON_SETUP_STEP is consumed by install.sh.
 
 configure_install_python() {
-  local python_version pyenv_init tool installed_tools python_path
+  local python_version pyenv_init tool python_path
   # This function is called in an if: Bash disables errexit throughout its body.
   # Every required operation must therefore propagate failure explicitly.
   if [[ "${OP_SYSTEM:-}" == alpine || "${OP_SYSTEM:-}" == lfs ]]; then
@@ -25,15 +25,11 @@ configure_install_python() {
           https://astral.sh/uv/install.sh || return $?
       fi
     fi
-    PYTHON_SETUP_STEP="List uv tools"
-    installed_tools=$(uv tool list) || return $?
     for tool in pre-commit pyright mypy ruff ty deptry pip-check-reqs scons tavily-cli; do
-      if ! grep -q "^$tool " <<< "$installed_tools"; then
-        PYTHON_SETUP_STEP="Install $tool with uv"
-        run_install_job "Install Python tool $tool" \
-          uv tool install "$tool" --python /usr/bin/python3 \
-          --no-python-downloads || return $?
-      fi
+      PYTHON_SETUP_STEP="Install or update $tool with uv"
+      run_install_job "Install Python tool $tool" \
+        uv tool install --upgrade "$tool" --python /usr/bin/python3 \
+        --no-python-downloads || return $?
     done
     PYTHON_SETUP_STEP="Sync the dotfiles development environment"
     run_install_job "Sync Python project environment" \
@@ -49,12 +45,20 @@ configure_install_python() {
     require_new_toolchain_dir "$HOME/.pyenv" || return $?
     run_remote_script /bin/bash https://pyenv.run || return $?
   fi
+  command -v pyenv >/dev/null 2>&1 || {
+    logerror "pyenv não ficou disponível após a instalação."
+    return 127
+  }
 
   PYTHON_SETUP_STEP="Install uv"
   if ! command -v uv > /dev/null 2>&1; then
     loginfo "Instalando uv..."
     run_remote_script /bin/sh https://astral.sh/uv/install.sh || return $?
   fi
+  command -v uv >/dev/null 2>&1 || {
+    logerror "uv não ficou disponível após a instalação."
+    return 127
+  }
 
   if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" == "1" ]]; then
     return 0
@@ -88,13 +92,10 @@ configure_install_python() {
   PYTHON_SETUP_STEP="Select global Python $python_version"
   pyenv global "$python_version" || return $?
 
-  PYTHON_SETUP_STEP="List uv tools"
-  installed_tools=$(uv tool list) || return $?
   for tool in pre-commit pyright mypy ruff ty deptry pip-check-reqs scons tavily-cli; do
-    if ! grep -q "^$tool " <<< "$installed_tools"; then
-      PYTHON_SETUP_STEP="Install $tool with uv"
-      run_install_job "Install Python tool $tool" uv tool install "$tool" || return $?
-    fi
+    PYTHON_SETUP_STEP="Install or update $tool with uv"
+    run_install_job "Install Python tool $tool" \
+      uv tool install --upgrade "$tool" || return $?
   done
 
   PYTHON_SETUP_STEP="Resolve the pyenv interpreter"

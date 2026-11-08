@@ -8,7 +8,7 @@ tmux() {
   if [[ -z "${TMUX:-}" ]]; then
     case "$#:${1:-}" in
       0:|1:a|1:attach|1:attach-session)
-        "${HOME}/dotfiles/scripts/tmux-lazy" start
+        "$DOTFILES_DIR/scripts/tmux-lazy" start
         return
         ;;
     esac
@@ -26,6 +26,10 @@ tmux() {
 dtouch() {
   mkdir -p "$(dirname "$1")"
   touch "$1"
+}
+
+py() {
+  command python "$@"
 }
 
 componentTs() {

@@ -72,6 +72,7 @@ run_install_job() {
     return 0
   fi
 
+  logerror "Job de instalação '$label' falhou (código $status)."
   return "$status"
 }
 
@@ -264,7 +265,9 @@ install_apt_platform_packages() {
     libreadline-dev
     libsqlite3-dev
     libffi-dev
+    libgdbm-dev
     liblzma-dev
+    libncurses-dev
     xz-utils
     tk-dev
     uuid-dev
@@ -329,6 +332,106 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
   fi
 fi
 
+# JavaScript/TypeScript toolchain: Node.js, pnpm, Bun and global CLIs.
+if [[ "$OP_SYSTEM" == lfs ]]; then
+  loginfo "LFS: using native tools and Homebrew."
+
+elif [[ "$OP_SYSTEM" == alpine ]]; then
+  loginfo "Alpine: using apk Node/Python."
+
+else
+  export NVM_DIR="$HOME/.nvm"
+
+  if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+    loginfo "Instalando nvm..."
+
+    require_new_toolchain_dir "$NVM_DIR"
+    mkdir -p "$NVM_DIR"
+
+    run_remote_script /bin/bash \
+      https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh
+  fi
+
+  if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
+    loginfo "Configurando Node.js e ferramentas Bun..."
+
+    # NVM uses unset variables internally, so load and invoke it without Bash
+    # nounset. The installer remains strict for every other command.
+    set +u
+    # shellcheck disable=SC1091
+    . "$NVM_DIR/nvm.sh"
+
+    # shellcheck disable=SC2016 # The child Bash expands NVM_DIR.
+    run_install_job "Install Node.js LTS with nvm" bash -c \
+      'source "$NVM_DIR/nvm.sh" && nvm install --lts'
+    if nvm use --silent --lts >/dev/null 2>&1; then
+      add_install_path "$NVM_BIN"
+      set -u
+    else
+      nvm_status=$?
+      set -u
+      logerror "Não foi possível ativar o Node.js LTS pelo NVM (código $nvm_status)."
+      exit "$nvm_status"
+    fi
+  else
+    loginfo "Toolchain setup skipped."
+  fi
+fi
+
+# Bun, Claude Code and OmniRoute.
+if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
+
+  if ! command -v bun >/dev/null 2>&1; then
+    loginfo "Instalando Bun..."
+    run_remote_script /bin/bash https://bun.com/install
+  fi
+
+  if command -v bun >/dev/null 2>&1; then
+    add_install_path "$BUN_INSTALL/bin"
+
+    if ! command -v prettier >/dev/null 2>&1; then
+      run_install_job "Install Prettier with Bun" bun add --global prettier
+      add_install_path "$BUN_INSTALL/bin"
+    fi
+
+    if ! command -v claude >/dev/null 2>&1; then
+      loginfo "Instalando Claude Code CLI..."
+
+      run_install_job "Install Claude Code with Bun" \
+        bun add --global @anthropic-ai/claude-code
+      add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
+    fi
+
+    if ! command -v omniroute >/dev/null 2>&1; then
+      loginfo "Instalando OmniRoute CLI..."
+
+      run_install_job "Install OmniRoute with Bun" \
+        bun add --global omniroute@latest
+      add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
+    fi
+  else
+    loginfo "Bun indisponível; pulando ferramentas globais do Bun."
+  fi
+fi
+
+# Python toolchain follows the JavaScript/TypeScript toolchain.
+loginfo "Configurando a toolchain Python..."
+if configure_install_python; then
+  add_install_path \
+    "$HOME/.local/bin" \
+    "$HOME/.pyenv/bin" \
+    "$HOME/.pyenv/shims" \
+    "${NVM_BIN:-}"
+  logsuccess "Python setup completed."
+else
+  python_status=$?
+
+  python_failure="Python: $PYTHON_SETUP_STEP (exit $python_status)."
+
+  logerror "$python_failure"
+  loginfo "Continuando instalação das demais ferramentas."
+fi
+
 # Desktop applications distributed through Flathub.
 if command -v flatpak >/dev/null 2>&1; then
   loginfo "Configurando Flathub e aplicativos gráficos..."
@@ -338,7 +441,6 @@ if command -v flatpak >/dev/null 2>&1; then
 
   if flatpak remotes --columns=name | grep -Fxq flathub; then
     flatpak_apps=(
-      io.github.shiftey.Desktop
       io.missioncenter.MissionCenter
       com.github.hluk.copyq
       org.godotengine.Godot
@@ -349,11 +451,51 @@ if command -v flatpak >/dev/null 2>&1; then
         flatpak install --user --noninteractive --assumeyes --or-update \
         flathub "$flatpak_app"
     done
+
   else
     loginfo "Flathub ausente; pulando instalação dos aplicativos Flatpak."
   fi
 
   add_install_path "$HOME/.local/share/flatpak/exports/bin"
+fi
+
+# GitDesktop's official Linux .deb registers a native desktop application.
+if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
+  [[ "$(dpkg --print-architecture)" == amd64 ]] &&
+  ! dpkg-query -W -f='${db:Status-Abbrev}' gitdesktop 2>/dev/null | grep -q '^ii'; then
+  run_install_job "Install GitDesktop" bash -c '
+    set -Eeuo pipefail
+    deb_file=$(mktemp --suffix=.deb /tmp/gitdesktop.XXXXXX)
+    trap '\''rm -f "$deb_file"'\'' EXIT
+    chmod 644 "$deb_file"
+    curl -fsSL "$1" -o "$deb_file"
+    sudo apt-get install -y "$deb_file"
+  ' dotfiles-gitdesktop \
+    https://github.com/theBGuy/GitDesktop/releases/download/v0.13.8/GitDesktop_0.13.8_amd64.deb
+fi
+
+# Ghostty is in Arch's package list; Pop!/Ubuntu use native packages when
+# available and the Ubuntu-compatible .deb installer on supported releases.
+if ! command -v ghostty >/dev/null 2>&1; then
+  if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
+    apt-cache show ghostty >/dev/null 2>&1; then
+    run_install_job "Install Ghostty from APT" sudo apt-get install -y ghostty
+  elif [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]] &&
+    [[ "${VERSION_ID:-}" == 24.04 || "${VERSION_ID:-}" == 26.04 ]]; then
+    run_install_job "Install Ghostty on Pop!_OS/Ubuntu" bash -c '
+      set -Eeuo pipefail
+      work_dir=$(mktemp -d /tmp/ghostty-install.XXXXXX)
+      chmod 755 "$work_dir"
+      trap '\''rm -rf "$work_dir"'\'' EXIT
+      installer="$work_dir/install.sh"
+      curl -fsSL "$1" -o "$installer"
+      cd "$work_dir"
+      bash "$installer"
+    ' dotfiles-ghostty \
+      https://raw.githubusercontent.com/mkasberg/ghostty-ubuntu/HEAD/install.sh
+  else
+    loginfo "Ghostty indisponível nos canais configurados para $OP_SYSTEM."
+  fi
 fi
 
 # Zsh.
@@ -410,100 +552,14 @@ else
   loginfo "Zsh indisponível; pulando Oh My Zsh e seus plugins."
 fi
 
-# Node.js and development tools.
-if [[ "$OP_SYSTEM" == lfs ]]; then
-  loginfo "LFS: using native tools and Homebrew."
-
-elif [[ "$OP_SYSTEM" == alpine ]]; then
-  loginfo "Alpine: using apk Node/Python."
-
-else
-  export NVM_DIR="$HOME/.nvm"
-
-  if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
-    loginfo "Instalando nvm..."
-
-    require_new_toolchain_dir "$NVM_DIR"
-    mkdir -p "$NVM_DIR"
-
-    run_remote_script /bin/bash \
-      https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh
-  fi
-
-  if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
-    loginfo "Configurando Node.js e ferramentas Bun..."
-
-    # shellcheck disable=SC1091
-    . "$NVM_DIR/nvm.sh"
-
-    # shellcheck disable=SC2016 # The child Bash expands NVM_DIR.
-    run_install_job "Install Node.js LTS with nvm" bash -c \
-      'source "$NVM_DIR/nvm.sh" && nvm install --lts'
-    if nvm use --silent --lts >/dev/null 2>&1; then
-      add_install_path "$NVM_BIN"
-    fi
-  else
-    loginfo "Toolchain setup skipped."
-  fi
-fi
-
-# Bun, Claude Code and OmniRoute.
-if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
-
-  if ! command -v bun >/dev/null 2>&1; then
-    loginfo "Instalando Bun..."
-    run_remote_script /bin/bash https://bun.com/install
-  fi
-
-  if command -v bun >/dev/null 2>&1; then
-    add_install_path "$BUN_INSTALL/bin"
-
-    if ! command -v prettier >/dev/null 2>&1; then
-      run_install_job "Install Prettier with Bun" bun add --global prettier
-      add_install_path "$BUN_INSTALL/bin"
-    fi
-
-    if ! command -v claude >/dev/null 2>&1; then
-      loginfo "Instalando Claude Code CLI..."
-
-      run_install_job "Install Claude Code with Bun" \
-        bun add --global @anthropic-ai/claude-code
-      add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
-    fi
-
-    if ! command -v omniroute >/dev/null 2>&1; then
-      loginfo "Instalando OmniRoute CLI..."
-
-      run_install_job "Install OmniRoute with Bun" \
-        bun add --global omniroute@latest
-      add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
-    fi
-  else
-    loginfo "Bun indisponível; pulando ferramentas globais do Bun."
-  fi
-fi
-
-# Python.
-if configure_install_python; then
-  add_install_path \
-    "$HOME/.local/bin" \
-    "$HOME/.pyenv/bin" \
-    "$HOME/.pyenv/shims" \
-    "${NVM_BIN:-}"
-  logsuccess "Python setup completed."
-else
-  python_status=$?
-
-  python_failure="Python: $PYTHON_SETUP_STEP (exit $python_status)."
-
-  logerror "$python_failure"
-  loginfo "Continuando instalação das demais ferramentas."
-fi
-
 # Configuration symlinks.
 loginfo "Criando links de configuração..."
 
 mkdir -p "$HOME/.config"
+mkdir -p "$HOME/.config/dotfiles"
+dotfiles_path_tmp="$HOME/.config/dotfiles/repo-path.tmp"
+printf '%s\n' "$REPO_DIR" > "$dotfiles_path_tmp"
+mv "$dotfiles_path_tmp" "$HOME/.config/dotfiles/repo-path"
 
 backup_and_link "$REPO_DIR/zsh/.zshrc" "$HOME/.zshrc"
 backup_and_link "$REPO_DIR/zsh/.zprofile" "$HOME/.zprofile"
@@ -578,7 +634,7 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
 fi
 
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" && -z "$python_failure" ]]; then
-  required_commands+=(uv pyright ruff)
+  required_commands+=(uv pyright ruff ty scons pre-commit)
 
   if [[ "$OP_SYSTEM" != alpine && "$OP_SYSTEM" != lfs ]]; then
     required_commands+=(pyenv python)

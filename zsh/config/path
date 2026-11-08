@@ -19,7 +19,7 @@
     path=("$NVM_BIN" "${path[@]}")
   fi
 
-  path=("$HOME/dotfiles/scripts" "${path[@]}" "${fallbacks[@]}")
+  path=("$DOTFILES_DIR/scripts" "${path[@]}" "${fallbacks[@]}")
 
   # Keep the first occurrence; repeated sourcing must not grow PATH.
   typeset -gU path

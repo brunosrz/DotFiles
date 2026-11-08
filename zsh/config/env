@@ -2,7 +2,7 @@
 
 # Public defaults for every Zsh, including non-interactive SSH commands.
 # Keep private ~/.env files and credential lookups in the interactive loader.
-. "$HOME/dotfiles/config/paths.sh"
+. "$DOTFILES_DIR/config/paths.sh"
 
 # Zsh does not read /etc/profile. Supply a UTF-8 default for bare sessions,
 # including SSH commands, but preserve explicit locale choices (even C).

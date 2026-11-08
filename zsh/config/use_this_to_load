@@ -29,7 +29,7 @@ unset -f load_local_env
 #   # printf "%b\n\n" "$(cat "${HOME}/dotfiles/zsh/splash.txt")"
 # fi
 
-ZSH_CONFIG_DIR="$HOME/dotfiles/zsh/config"
+ZSH_CONFIG_DIR="$DOTFILES_DIR/zsh/config"
 
 CONFIG_CONFIG_FILE="${ZSH_CONFIG_DIR}/config"
 FUNCTIONS_CONFIG_FILE="${ZSH_CONFIG_DIR}/functions"
@@ -54,12 +54,12 @@ done
 
 # Forced-interactive SSH commands can still have pipes instead of a terminal.
 # Keep environment/config loading above, but skip cosmetic terminal operations.
-if [[ -o interactive && -t 0 && -t 1 && -f "${HOME}"/dotfiles/scripts/title ]]; then
+if [[ -o interactive && -t 0 && -t 1 && -f "$DOTFILES_DIR/scripts/title" ]]; then
   if [[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]]; then
     # A busy restore must not hold the prompt waiting for a tmux title reply.
     # Manual invocations of scripts/title remain synchronous and report errors.
-    ("${HOME}"/dotfiles/scripts/title "${${PWD:t}:-/}" </dev/null >/dev/null 2>&1) &!
+    ("$DOTFILES_DIR/scripts/title" "${${PWD:t}:-/}" </dev/null >/dev/null 2>&1) &!
   else
-    "${HOME}"/dotfiles/scripts/title "${${PWD:t}:-/}"
+    "$DOTFILES_DIR/scripts/title" "${${PWD:t}:-/}"
   fi
 fi

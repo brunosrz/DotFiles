@@ -35,6 +35,11 @@ background-blur = true
 cursor-style = block
 cursor-style-blink = true
 
+# Match common Windows terminal clipboard shortcuts. Copy only consumes Ctrl+C
+# when there is an active selection; otherwise Ctrl+C reaches the running job.
+keybind = performable:ctrl+c=copy_to_clipboard
+keybind = ctrl+v=paste_from_clipboard
+
 # Quick terminal
 quick-terminal-size = 50%,100%
 quick-terminal-position = top

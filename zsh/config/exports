@@ -109,7 +109,7 @@ if [[ "$OSTYPE" == linux* ]] && {
 fi
 
 # Restore shared user-path and nvm priority after toolchain initialization.
-source "$HOME/dotfiles/zsh/config/path" --refresh
+source "$DOTFILES_DIR/zsh/config/path" --refresh
 
 # Register lightweight completion loaders after toolchain PATH setup.
-source "${HOME}/dotfiles/zsh/config/completions"
+source "$DOTFILES_DIR/zsh/config/completions"
