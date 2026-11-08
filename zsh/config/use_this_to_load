@@ -52,6 +52,12 @@ for f in "${ZSH_CONFIG_FILES[@]}"; do
   fi
 done
 
+# User-managed aliases live outside the dotfiles repository so generated
+# shortcuts remain local, but load them in every interactive Zsh session.
+if [[ -r "$HOME/.aliases" ]]; then
+  source "$HOME/.aliases"
+fi
+
 # Forced-interactive SSH commands can still have pipes instead of a terminal.
 # Keep environment/config loading above, but skip cosmetic terminal operations.
 if [[ -o interactive && -t 0 && -t 1 && -f "$DOTFILES_DIR/scripts/title" ]]; then
