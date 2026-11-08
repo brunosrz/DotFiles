@@ -12,7 +12,14 @@
     done
   fi
 
-  path=("$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.docker/bin" "${path[@]}")
+  path=(
+    "$HOME/.local/share/go/bin"
+    "$HOME/go/bin"
+    "$HOME/.local/bin"
+    "$HOME/.cargo/bin"
+    "$HOME/.docker/bin"
+    "${path[@]}"
+  )
 
   # Keep an active/inherited nvm Node ahead of local, Homebrew and system Node.
   if [[ -n ${NVM_BIN:-} && -x "$NVM_BIN/node" ]]; then

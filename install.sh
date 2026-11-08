@@ -10,9 +10,54 @@ if (( EUID == 0 )); then
   exit 1
 fi
 
-REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+SOURCE_REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+REPO_DIR="$HOME/dotfiles"
 BACKUP_DIR="$HOME/.dotfiles-backups/$(date '+%Y%m%d-%H%M%S')"
-readonly REPO_DIR BACKUP_DIR
+
+if [[ ! -d "$SOURCE_REPO_DIR/scripts/lib" ]]; then
+  printf 'Erro: estrutura do repositório inválida: %s\n' "$SOURCE_REPO_DIR" >&2
+  exit 1
+fi
+
+# Keep the active checkout on the home filesystem so removable drives do not
+# become the target of shell and application configuration symlinks.
+if [[ "$SOURCE_REPO_DIR" != "$REPO_DIR" || -L "$REPO_DIR" ]]; then
+  printf 'Copiando dotfiles para %s...\n' "$REPO_DIR"
+  staging_dir=$(mktemp -d "$HOME/.dotfiles-copy.XXXXXX")
+
+  if command -v rsync >/dev/null 2>&1; then
+    if ! rsync -a --exclude='/.venv/' \
+      --exclude='/.env' --exclude='/.env.*' \
+      "$SOURCE_REPO_DIR/" "$staging_dir/"; then
+      rm -rf -- "$staging_dir"
+      printf 'Erro: não foi possível copiar o repositório para %s.\n' "$REPO_DIR" >&2
+      exit 1
+    fi
+  elif ! tar -C "$SOURCE_REPO_DIR" \
+    --exclude='./.venv' --exclude='./.env' --exclude='./.env.*' \
+    -cf - . | tar -C "$staging_dir" -xf -; then
+    rm -rf -- "$staging_dir"
+    printf 'Erro: não foi possível copiar o repositório para %s.\n' "$REPO_DIR" >&2
+    exit 1
+  fi
+
+  if [[ -e "$REPO_DIR" || -L "$REPO_DIR" ]]; then
+    backup_repo="$BACKUP_DIR/dotfiles"
+    mkdir -p "$BACKUP_DIR"
+    mv -- "$REPO_DIR" "$backup_repo"
+    printf 'Cópia anterior preservada em %s\n' "$backup_repo"
+  fi
+
+  if ! mv -- "$staging_dir" "$REPO_DIR"; then
+    rm -rf -- "$staging_dir"
+    printf 'Erro: não foi possível ativar a cópia em %s.\n' "$REPO_DIR" >&2
+    exit 1
+  fi
+
+  printf 'Dotfiles agora será configurado a partir de %s.\n' "$REPO_DIR"
+fi
+
+readonly SOURCE_REPO_DIR REPO_DIR BACKUP_DIR
 
 # Normalize Windows line endings.
 find "$REPO_DIR/scripts" -type f \( -name "*.sh" -o -name "*.bash" \) \
@@ -32,7 +77,8 @@ LAST_INSTALL_JOB_SKIPPED=0
 
 export BUN_INSTALL="$HOME/.bun"
 export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
-export PATH="$REPO_DIR/scripts:$BUN_INSTALL/bin:$PNPM_HOME:$HOME/.local/bin:$HOME/.pyenv/bin:$HOME/.pyenv/shims:$HOME/.cargo/bin:$HOME/.local/share/flatpak/exports/bin:$PATH"
+export GOPATH="${GOPATH:-$HOME/go}"
+export PATH="$HOME/.local/share/go/bin:$GOPATH/bin:$HOME/.cargo/bin:$REPO_DIR/scripts:$BUN_INSTALL/bin:$PNPM_HOME:$HOME/.local/bin:$HOME/.pyenv/bin:$HOME/.pyenv/shims:$HOME/.local/share/flatpak/exports/bin:$PATH"
 
 add_install_path() {
   local directory
@@ -197,11 +243,6 @@ confirm_installation() {
   fi
 }
 
-if [[ ! -d "$REPO_DIR/scripts/lib" ]]; then
-  logerror "Estrutura do repositório inválida: $REPO_DIR"
-  exit 1
-fi
-
 OP_SYSTEM=""
 
 case "$(uname -s)" in
@@ -236,13 +277,20 @@ esac
 required_commands=(
   git gh zsh tmux python3 fastfetch fd fzf bat shellcheck
 )
+if [[ "$OP_SYSTEM" != lfs ]]; then
+  required_commands+=(vlc)
+fi
+if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
+  required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3)
+fi
 if [[ "$OP_SYSTEM" == lfs ]]; then
   required_commands+=(brew)
 elif [[ "$OP_SYSTEM" != alpine ]]; then
   required_commands+=(pyenv)
 fi
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
-  required_commands+=(node npm pnpm prettier bun claude omniroute uv pyright ruff ty scons pre-commit)
+  required_commands+=(node npm pnpm prettier bun claude omniroute wrangler vercel uv pyright ruff ty scons pre-commit)
+  required_commands+=(go gofmt rustup rustc cargo rustfmt rust-analyzer gitleaks)
   if [[ "$OP_SYSTEM" != alpine && "$OP_SYSTEM" != lfs ]]; then
     required_commands+=(python)
   fi
@@ -273,7 +321,16 @@ for required_command in "${required_commands[@]}"; do
   fi
 done
 
-flatpak_apps=(io.missioncenter.MissionCenter com.github.hluk.copyq)
+flatpak_apps=(
+  io.missioncenter.MissionCenter
+  com.github.hluk.copyq
+  it.mijorus.gearlever
+  io.podman_desktop.PodmanDesktop
+  io.github.flattool.Warehouse
+  com.github.tchx84.Flatseal
+  md.obsidian.Obsidian
+  org.kde.dolphin
+)
 for flatpak_app in "${flatpak_apps[@]}"; do
   if command -v flatpak >/dev/null 2>&1 &&
     flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$flatpak_app"; then
@@ -287,6 +344,16 @@ if dpkg-query -W -f='${db:Status-Abbrev}' git-desktop 2>/dev/null | grep -q '^ii
   logsuccess "GitDesktop: já instalado"
 else
   loginfo "GitDesktop: pendente"
+fi
+if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
+  [[ "$(dpkg --print-architecture)" == amd64 ]]; then
+  for deb_package in linuxtoys winboat; do
+    if dpkg-query -W -f='${db:Status-Abbrev}' "$deb_package" 2>/dev/null | grep -q '^ii'; then
+      logsuccess "$deb_package: já instalado"
+    else
+      loginfo "$deb_package: pendente"
+    fi
+  done
 fi
 if command -v ghostty >/dev/null 2>&1; then
   logsuccess "Ghostty: já instalado"
@@ -320,6 +387,12 @@ install_apt_platform_packages() {
     python3-pip
     flatpak
     locales
+    vlc
+    lm-sensors
+    nethogs
+    podman
+    podman-compose
+    freerdp3-x11
     libssl-dev
     zlib1g-dev
     libbz2-dev
@@ -492,6 +565,18 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
         "$BUN_INSTALL/bin/bun" add --global omniroute@latest
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
+
+    if [[ ! -x "$BUN_INSTALL/bin/wrangler" ]]; then
+      run_install_job "Install Cloudflare Wrangler with Bun" \
+        "$BUN_INSTALL/bin/bun" add --global wrangler
+      add_install_path "$BUN_INSTALL/bin"
+    fi
+
+    if [[ ! -x "$BUN_INSTALL/bin/vercel" ]]; then
+      run_install_job "Install Vercel CLI with Bun" \
+        "$BUN_INSTALL/bin/bun" add --global vercel
+      add_install_path "$BUN_INSTALL/bin"
+    fi
   else
     loginfo "Bun indisponível; pulando ferramentas globais do Bun."
   fi
@@ -513,6 +598,106 @@ else
 
   logerror "$python_failure"
   loginfo "Continuando instalação das demais ferramentas."
+fi
+
+# Go is installed from the official release archive under the user's home so
+# the complete, current toolchain is available without a system-wide overwrite.
+install_go_toolchain() {
+  local go_arch
+  if [[ -x "$HOME/.local/share/go/bin/go" ]]; then
+    logsuccess "Go já instalado em ~/.local/share/go; pulando."
+    add_install_path "$HOME/.local/share/go/bin" "$GOPATH/bin"
+    return 0
+  fi
+
+  case "$(uname -m)" in
+    x86_64) go_arch=amd64 ;;
+    aarch64|arm64) go_arch=arm64 ;;
+    armv6l|armv7l|armv8l) go_arch=armv6l ;;
+    i386|i486|i586|i686) go_arch=386 ;;
+    ppc64le) go_arch=ppc64le ;;
+    s390x) go_arch=s390x ;;
+    riscv64) go_arch=riscv64 ;;
+    *) logerror "Arquitetura sem toolchain Go automatizada: $(uname -m)"; return 1 ;;
+  esac
+
+  mkdir -p "$HOME/.local/share"
+  # shellcheck disable=SC2016 # The script is evaluated by the child Bash.
+  run_install_job "Install latest Go toolchain" bash -c '
+    set -Eeuo pipefail
+    go_arch=$1
+    work_dir=$(mktemp -d)
+    stage_dir=$(mktemp -d "$HOME/.local/share/.go-install.XXXXXX")
+    trap '\''rm -rf -- "$work_dir" "$stage_dir"'\'' EXIT
+    metadata=$(curl -fsSL "https://go.dev/dl/?mode=json")
+    release_asset=$(printf "%s" "$metadata" | python3 -c \
+      '\''import json,sys
+arch=sys.argv[1]
+releases=json.load(sys.stdin)
+release=next(item for item in releases if item.get("stable"))
+asset=next(item for item in release["files"] if item["os"] == "linux" and item["arch"] == arch and item["kind"] == "archive")
+print(asset["filename"], asset["sha256"])'\'' "$go_arch")
+    read -r archive_name archive_sha256 <<< "$release_asset"
+    [[ -n "$archive_name" && -n "$archive_sha256" ]]
+    archive_path="$work_dir/$archive_name"
+    curl -fL "https://go.dev/dl/$archive_name" -o "$archive_path"
+    printf "%s  %s\\n" "$archive_sha256" "$archive_path" | sha256sum --check --status
+    tar -xzf "$archive_path" -C "$stage_dir"
+    [[ -x "$stage_dir/go/bin/go" ]]
+    if [[ -e "$HOME/.local/share/go" || -L "$HOME/.local/share/go" ]]; then
+      printf "Refusing to replace existing Go directory: %s\\n" "$HOME/.local/share/go" >&2
+      exit 1
+    fi
+    mv -- "$stage_dir/go" "$HOME/.local/share/go"
+  ' dotfiles-go "$go_arch"
+  add_install_path "$HOME/.local/share/go/bin" "$GOPATH/bin"
+}
+
+install_rust_toolchain() {
+  if ! command -v rustup >/dev/null 2>&1; then
+    run_remote_script /bin/sh https://sh.rustup.rs \
+      -y --profile default --default-toolchain stable --no-modify-path
+  fi
+
+  if ! command -v rustup >/dev/null 2>&1; then
+    loginfo "rustup indisponível; pulando configuração Rust."
+    return 0
+  fi
+
+  add_install_path "$HOME/.cargo/bin"
+  run_install_job "Install Rust stable toolchain" \
+    rustup toolchain install stable --profile default
+  run_install_job "Set Rust stable as default" rustup default stable
+  run_install_job "Install Rust developer components" \
+    rustup component add rustfmt clippy rust-analyzer rust-src --toolchain stable
+}
+
+install_gitleaks() {
+  if command -v gitleaks >/dev/null 2>&1; then
+    logsuccess "Gitleaks já instalado; pulando."
+    return 0
+  fi
+
+  if ! command -v go >/dev/null 2>&1; then
+    loginfo "Go indisponível; Gitleaks ficará pendente para a verificação final."
+    return 0
+  fi
+
+  mkdir -p "$HOME/.local/bin"
+  run_install_job "Install Gitleaks globally with Go" \
+    env GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@latest
+  add_install_path "$HOME/.local/bin"
+}
+
+if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
+  loginfo "Configurando a toolchain Go..."
+  install_go_toolchain
+
+  loginfo "Configurando a toolchain Rust para desenvolvimento..."
+  install_rust_toolchain
+
+  loginfo "Instalando Gitleaks globalmente..."
+  install_gitleaks
 fi
 
 # Git is a bootstrap dependency for NVM/pyenv; install gh and the terminal/
@@ -581,6 +766,34 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
     sudo apt-get install -y "$deb_file"
   ' dotfiles-gitdesktop \
     https://github.com/theBGuy/GitDesktop/releases/download/v0.13.8/GitDesktop_0.13.8_amd64.deb
+fi
+
+# Install current upstream Debian packages without adding their repositories.
+install_latest_github_deb() {
+  local package=$1 label=$2 repository=$3
+  if dpkg-query -W -f='${db:Status-Abbrev}' "$package" 2>/dev/null | grep -q '^ii'; then
+    logsuccess "$label já instalado; pulando."
+    return 0
+  fi
+
+  # shellcheck disable=SC2016 # The child Bash resolves the latest release asset.
+  run_install_job "Install $label" bash -c '
+    set -Eeuo pipefail
+    deb_file=$(mktemp --suffix=.deb "/tmp/${2}.XXXXXX")
+    trap '\''rm -f "$deb_file"'\'' EXIT
+    chmod 644 "$deb_file"
+    deb_url=$(curl -fsSL "https://api.github.com/repos/$1/releases/latest" |
+      python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a[\"browser_download_url\"] for a in d[\"assets\"] if a[\"name\"].endswith(\".deb\") and \"amd64\" in a[\"name\"]), \"\"))")
+    [[ -n "$deb_url" ]] || { printf "No amd64 .deb found for %s\\n" "$1" >&2; exit 1; }
+    curl -fL "$deb_url" -o "$deb_file"
+    sudo apt-get install -y "$deb_file"
+  ' dotfiles-github-deb "$repository" "$package"
+}
+
+if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
+  [[ "$(dpkg --print-architecture)" == amd64 ]]; then
+  install_latest_github_deb linuxtoys LinuxToys psygreg/linuxtoys
+  install_latest_github_deb winboat WinBoat winboat-org/winboat
 fi
 
 # Ghostty is in Arch's package list; Pop!/Ubuntu use native packages when
@@ -791,6 +1004,95 @@ for required_link in "${required_links[@]}"; do
     exit 1
   fi
 done
+
+# Prefer the requested desktop applications for the current user. Keep these
+# associations late so applications installed by this run are discoverable.
+configure_default_desktop_apps() {
+  local code_desktop="" vlc_desktop="" app_dir desktop_file desktop_id mime_type
+  local temp_file extension
+  local -a application_dirs=(
+    "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
+    /usr/local/share/applications
+    /usr/share/applications
+    /var/lib/flatpak/exports/share/applications
+  )
+  local -a code_candidates=(
+    com.microsoft.VSCode.desktop
+    code.desktop
+    com.visualstudio.code.desktop
+  )
+  local -a vlc_candidates=(vlc.desktop org.videolan.VLC.desktop)
+
+  if ! command -v xdg-mime >/dev/null 2>&1; then
+    loginfo "xdg-mime indisponível; pulando aplicativos padrão."
+    return 0
+  fi
+
+  for desktop_id in "${code_candidates[@]}"; do
+    for app_dir in "${application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        code_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
+
+  for desktop_id in "${vlc_candidates[@]}"; do
+    for app_dir in "${application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        vlc_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
+
+  if [[ -n "$code_desktop" ]]; then
+    loginfo "Definindo VS Code como padrão para formatos de texto e código..."
+    if [[ -r /usr/share/mime/types ]]; then
+      while IFS= read -r mime_type; do
+        [[ "$mime_type" == text/* ]] || continue
+        xdg-mime default "$code_desktop" "$mime_type" >/dev/null 2>&1 || true
+      done < /usr/share/mime/types
+    fi
+
+    # Resolve extensions too: several source formats are registered as
+    # application/* or have MIME names that vary between distro releases.
+    for extension in txt md py pyw pyi ts tsx js jsx mjs cjs json jsonc yaml yml \
+      toml xml html css scss sass less sh bash zsh fish go rs c h cc cpp hpp \
+      java kt sql graphql proto svelte vue; do
+      temp_file=$(mktemp --suffix=".$extension") || continue
+      mime_type=$(xdg-mime query filetype "$temp_file" 2>/dev/null || true)
+      rm -f -- "$temp_file"
+      if [[ -n "$mime_type" ]]; then
+        xdg-mime default "$code_desktop" "$mime_type" >/dev/null 2>&1 || true
+      fi
+    done
+    logsuccess "VS Code será o padrão para texto e código."
+  else
+    loginfo "VS Code não encontrado; mantendo o padrão atual para texto e código."
+  fi
+
+  if [[ -n "$vlc_desktop" ]]; then
+    loginfo "Definindo VLC como padrão para imagens, áudio e vídeo..."
+    if [[ -r /usr/share/mime/types ]]; then
+      while IFS= read -r mime_type; do
+        case "$mime_type" in
+          image/*|audio/*|video/*)
+            xdg-mime default "$vlc_desktop" "$mime_type" >/dev/null 2>&1 || true
+            ;;
+        esac
+      done < /usr/share/mime/types
+    fi
+    logsuccess "VLC será o padrão para imagens, áudio e vídeo."
+  else
+    loginfo "VLC não encontrado; mantendo o padrão atual para mídia."
+  fi
+}
+
+configure_default_desktop_apps
 
 # Final status.
 if [[ -n "$python_failure" ]]; then

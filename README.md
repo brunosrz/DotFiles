@@ -11,12 +11,20 @@ OSTree e distribuições desconhecidas. Depois de Node/Bun e da suíte Python, o
 instalador prepara GitHub CLI, GitDesktop, Ghostty, Zsh, tmux e seus arquivos de
 configuração. Git permanece entre os pré-requisitos de bootstrap. GitDesktop é
 instalado pelo `.deb` oficial em sistemas APT x64. Zen Browser fica para
-instalação manual. Mission Center e CopyQ são instalados pelo Flathub. Ghostty
-é instalado pelo pacote nativo quando
-disponível; no Pop!_OS/Ubuntu 24.04 ou 26.04, usa o instalador de `.deb`
-compatível.
-pnpm, Prettier, Claude Code e OmniRoute são instalados globalmente pelo Bun; o
-CLI do OmniRoute é `omniroute`.
+instalação manual. Mission Center e CopyQ são instalados pelo Flathub; VLC é
+instalado pelo gerenciador nativo de pacotes. Gear Lever, Podman Desktop,
+Warehouse, Flatseal, Obsidian e Dolphin também são instalados pelo Flathub.
+LinuxToys e WinBoat usam o `.deb` mais recente publicado por seus projetos em
+sistemas APT x64. WinBoat requer virtualização KVM habilitada; o instalador
+inclui Podman, Podman Compose e FreeRDP 3. Ghostty é instalado pelo pacote
+nativo quando disponível; no Pop!_OS/Ubuntu 24.04 ou 26.04, usa o instalador de
+`.deb` compatível.
+pnpm, Prettier, Claude Code, OmniRoute, Wrangler (Cloudflare Workers) e Vercel
+CLI são instalados globalmente pelo Bun; o CLI do OmniRoute é `omniroute`.
+Depois da suíte Python, o instalador instala a versão estável mais recente do Go
+quando ainda não estiver presente, configura Rust stable pelo rustup com
+rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com
+Go. Os binários ficam em diretórios do usuário incluídos no PATH.
 As seleções de pacotes estão em [`config/packages.list`](config/packages.list)
 e se aplicam às distribuições Linux compatíveis. Os IDs das distribuições e os
 gerenciadores de pacotes estão em
@@ -29,12 +37,14 @@ funcione na sua máquina.
 
 Antes de executar qualquer coisa, abra `install.sh` e confira o que ele faz. O
 script instala pacotes e configura o shell, Git, GitHub CLI (`gh`), Ghostty,
-tmux, GitDesktop, Mission Center, CopyQ e OmniRoute.
+tmux, GitDesktop, Dolphin, Mission Center, CopyQ, Gear Lever, Podman Desktop,
+Warehouse, Flatseal, Obsidian, VLC, LinuxToys, WinBoat e OmniRoute.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos
-globais podem depender do ambiente gráfico. As extensões do VS Code aparecem
-apenas
-como recomendações em
-`.vscode/extensions.json`; o instalador não as instala.
+globais podem depender do ambiente gráfico. O VS Code não é instalado pelo
+dotfiles; suas extensões aparecem como recomendações em
+`.vscode/extensions.json`. No fim, se o VS Code estiver instalado, ele vira o
+aplicativo padrão para texto e código. O VLC é configurado como padrão para
+imagens, áudio e vídeo.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script
 `scripts/synchosts`. Os destinos existentes são movidos para uma pasta com data
 e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
@@ -42,7 +52,13 @@ e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da
 versão. No LFS, instale Flatpak antes de executar o instalador.
-Para um **clone novo** (`~/dotfiles` ainda não pode existir), execute:
+O instalador mantém o checkout usado para configurar o sistema em `~/dotfiles`.
+Se for iniciado de outro local, copia o repositório para esse caminho e usa a
+cópia da home para criar os links e configurar o shell. Se `~/dotfiles` já
+existir, ele preserva a pasta em `~/.dotfiles-backups/` antes de substituí-la.
+Arquivos `.venv` e `.env*` não são copiados.
+
+Para um **clone novo**, execute:
 
 ```bash
 git clone https://github.com/brunosrz/dotfiles.git ~/dotfiles
@@ -50,10 +66,11 @@ cd ~/dotfiles
 ./install.sh
 ```
 
-O repositório precisa ficar em `~/dotfiles`. Se você já o clonou, **não faça
-outro clone**: use `cd ~/dotfiles && ./install.sh`. Execute o instalador com seu
-usuário normal, **não** com `sudo ./install.sh`; ele solicita privilégios apenas
-para operações individuais do sistema. Abra um novo shell de login ao final.
+Se você já clonou, pode executar `./install.sh` de dentro do checkout atual; o
+instalador copia o repositório para `~/dotfiles` automaticamente. Execute-o com
+seu usuário normal, **não** com `sudo ./install.sh`; ele solicita privilégios
+apenas para operações individuais do sistema. Abra um novo shell de login ao
+final.
 Em uma máquina nova com clone via SSH, confira primeiro a chave SSH do GitHub ou
 use um endereço público HTTPS.
 

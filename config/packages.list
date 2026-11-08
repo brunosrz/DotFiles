@@ -54,6 +54,8 @@ apt native libtool-bin
 arch native libxcrypt
 apt,fedora,arch native llvm
 apt native locales
+apt native lm-sensors
+apt native nethogs
 apt,fedora native make
 apt,fedora,arch native nano
 arch native ncurses
@@ -80,6 +82,7 @@ apt,fedora,arch native tk
 apt native tk-dev
 fedora native tk-devel
 apt,fedora,arch native vlc
+apt,fedora,arch native xdg-utils
 apt,fedora,arch native tree
 apt,fedora,arch native unzip
 fedora,arch native util-linux

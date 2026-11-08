@@ -3,7 +3,7 @@ theme = omtheme
 
 # Font
 font-family = "FiraCode Nerd Font"
-font-size = 24
+font-size = 14
 # Disable Ligatures completely
 font-feature = -calt
 font-feature = -dlig
@@ -14,6 +14,7 @@ font-feature = -liga
 mouse-hide-while-typing = true
 
 # Window
+working-directory = "home"
 gtk-single-instance = true
 gtk-tabs-location = bottom
 gtk-wide-tabs = false

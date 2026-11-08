@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+readonly DISK_UUID="DC70663870661992"
+readonly ALIASES_FILE="$HOME/.aliases"
+readonly BEGIN_MARKER="# >>> generated external repository aliases >>>"
+readonly END_MARKER="# <<< generated external repository aliases <<<"
+
+drive_mount=$(findmnt -rn -S "UUID=$DISK_UUID" -o TARGET)
+if [[ -z "$drive_mount" ]]; then
+  printf 'SSD externo (UUID %s) não está montado.\n' "$DISK_UUID" >&2
+  exit 1
+fi
+
+for required_dir in "$drive_mount/vectora-repos" "$drive_mount/dev"; do
+  if [[ ! -d "$required_dir" ]]; then
+    printf 'Pasta não encontrada: %s\n' "$required_dir" >&2
+    exit 1
+  fi
+done
+
+block_file=$(mktemp "$HOME/.aliases.block.XXXXXX")
+clean_file=$(mktemp "$HOME/.aliases.clean.XXXXXX")
+new_file=$(mktemp "$HOME/.aliases.new.XXXXXX")
+trap 'rm -f -- "$block_file" "$clean_file" "$new_file"' EXIT
+
+cat > "$block_file" <<EOF
+$BEGIN_MARKER
+
+__goto_external_repo() {
+  local relative_path=\$1 mountpoint
+  mountpoint=\$(findmnt -rn -S "UUID=$DISK_UUID" -o TARGET) || return 1
+  if [[ -z \$mountpoint ]]; then
+    printf 'SSD externo (UUID $DISK_UUID) não está montado.\\n' >&2
+    return 1
+  fi
+  builtin cd -- "\$mountpoint/\$relative_path" || return 1
+  clear
+  pwd
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git branch --show-current
+  fi
+}
+
+EOF
+
+escape_double_quoted() {
+  local value=$1
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  value=${value//\$/\\\$}
+  value=${value//\`/\\\`}
+  printf '%s' "$value"
+}
+
+append_aliases() {
+  local collection=$1 directory name alias_name relative_path escaped_path alias_body alias_line
+
+  for directory in "$drive_mount/$collection"/*/; do
+    [[ -d "$directory" ]] || continue
+    name=${directory%/}
+    name=${name##*/}
+    [[ "$name" == .* ]] && continue
+
+    alias_name="to_${name//[^[:alnum:]_-]/_}"
+    if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
+      alias_name="to_${collection//\//_}_${name//[^[:alnum:]_-]/_}"
+    fi
+    if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
+      printf 'Nome de alias duplicado após normalização: %s\n' "$alias_name" >&2
+      return 1
+    fi
+    used_aliases[$alias_name]=1
+
+    relative_path="$collection/$name"
+    escaped_path=$(escape_double_quoted "$relative_path")
+    alias_body="__goto_external_repo \"$escaped_path\""
+    printf -v alias_line 'alias %s=%q' "$alias_name" "$alias_body"
+    printf '%s\n' "$alias_line" >> "$block_file"
+  done
+}
+
+declare -A used_aliases=()
+append_aliases vectora-repos
+append_aliases dev
+printf '%s\n' "$END_MARKER" >> "$block_file"
+
+if [[ -f "$ALIASES_FILE" ]]; then
+  awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" '
+    $0 == begin { inside = 1; next }
+    $0 == end { inside = 0; next }
+    !inside && $0 !~ /^alias cvectora=/ { print }
+  ' "$ALIASES_FILE" > "$clean_file"
+  chmod --reference="$ALIASES_FILE" "$new_file"
+else
+  : > "$clean_file"
+  chmod 644 "$new_file"
+fi
+
+cat "$clean_file" > "$new_file"
+if [[ -s "$new_file" ]]; then
+  printf '\n' >> "$new_file"
+fi
+cat "$block_file" >> "$new_file"
+mv -- "$new_file" "$ALIASES_FILE"
+
+printf 'Aliases atualizados para %s e %s.\n' \
+  "$drive_mount/vectora-repos" "$drive_mount/dev"

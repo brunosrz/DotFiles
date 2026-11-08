@@ -7,7 +7,14 @@ if [[ -r "$DOTFILES_DIR_FILE" ]]; then
 else
   DOTFILES_DIR="$HOME/dotfiles"
 fi
+
+# A saved path can become stale when a removable drive is renamed or detached.
+if [[ ! -d "$DOTFILES_DIR/zsh/config" ]]; then
+  DOTFILES_DIR="$HOME/dotfiles"
+fi
 export DOTFILES_DIR
 
-source "$DOTFILES_DIR/zsh/config/env"
-source "$DOTFILES_DIR/zsh/config/path" --initial
+if [[ -d "$DOTFILES_DIR/zsh/config" ]]; then
+  source "$DOTFILES_DIR/zsh/config/env"
+  source "$DOTFILES_DIR/zsh/config/path" --initial
+fi

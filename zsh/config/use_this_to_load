@@ -58,8 +58,8 @@ if [[ -o interactive && -t 0 && -t 1 && -f "$DOTFILES_DIR/scripts/title" ]]; the
   if [[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]]; then
     # A busy restore must not hold the prompt waiting for a tmux title reply.
     # Manual invocations of scripts/title remain synchronous and report errors.
-    ("$DOTFILES_DIR/scripts/title" "${${PWD:t}:-/}" </dev/null >/dev/null 2>&1) &!
+    (bash "$DOTFILES_DIR/scripts/title" "${${PWD:t}:-/}" </dev/null >/dev/null 2>&1) &!
   else
-    "$DOTFILES_DIR/scripts/title" "${${PWD:t}:-/}"
+    bash "$DOTFILES_DIR/scripts/title" "${${PWD:t}:-/}"
   fi
 fi
