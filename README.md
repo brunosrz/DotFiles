@@ -16,7 +16,8 @@ instalado pelo gerenciador nativo de pacotes. Gear Lever, Podman Desktop,
 Warehouse, Flatseal, Obsidian e Dolphin também são instalados pelo Flathub.
 RustDesk é instalado pelo pacote oficial mais recente e seu serviço fica
 habilitado para iniciar com o sistema. Tailscale é instalado pelo instalador
-oficial e o servidor OpenSSH fica habilitado para conexões privadas. O
+oficial, e o cliente e servidor OpenSSH são instalados; o servidor fica
+habilitado para conexões privadas. O
 instalador não autentica o computador na sua conta Tailscale nem define senha
 do RustDesk: execute `sudo tailscale up` e configure uma senha permanente no
 RustDesk após a instalação. No Android, use Tailscale junto do ConnectBot para
@@ -50,7 +51,7 @@ Antes de executar qualquer coisa, abra `install.sh` e confira o que ele faz. O
 script instala pacotes e configura o shell, Git, GitHub CLI (`gh`), Ghostty,
 tmux, GitDesktop, Dolphin, Mission Center, CopyQ, Gear Lever, Podman Desktop,
 Warehouse, Flatseal, Obsidian, VLC, teclado virtual Onboard, LinuxToys, WinBoat e
-OmniRoute, RustDesk, Tailscale e OpenSSH. No Pop!_OS/Ubuntu também instala
+OmniRoute, RustDesk, Tailscale e os clientes/servidores OpenSSH. No Pop!_OS/Ubuntu também instala
 Onboard e wvkbd como teclados virtuais. O wvkbd é voltado a sessões Wayland
 baseadas em wlroots; Onboard continua disponível como alternativa.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos

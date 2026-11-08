@@ -286,7 +286,7 @@ fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   "$(install_package_manager "$OP_SYSTEM")" == dnf ||
   "$(install_package_manager "$OP_SYSTEM")" == pacman ]]; then
-  required_commands+=(sshd tailscale)
+  required_commands+=(ssh sshd tailscale)
   case "$(uname -m)" in
     x86_64|aarch64) required_commands+=(rustdesk) ;;
   esac
@@ -452,6 +452,7 @@ install_apt_platform_packages() {
     locales
     onboard
     wvkbd
+    openssh-client
     openssh-server
     xdg-utils
     vlc

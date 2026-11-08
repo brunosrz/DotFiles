@@ -84,8 +84,9 @@ fedora native tk-devel
 apt,fedora,arch native vlc
 apt native onboard
 apt native wvkbd
+apt native openssh-client
 apt native openssh-server
-fedora native openssh-server
+fedora native openssh-clients
 arch native openssh
 arch native tailscale
 apt native xdg-utils
