@@ -345,12 +345,26 @@ flatpak_apps=(
   md.obsidian.Obsidian
   org.kde.dolphin
 )
+cosmic_flatpak_apps=()
+if [[ "$OP_SYSTEM" == "pop" ]]; then
+  cosmic_flatpak_apps=(
+    io.github.marcelogomes90.cosmic-ext-applet-status-hub
+  )
+fi
 for flatpak_app in "${flatpak_apps[@]}"; do
   if command -v flatpak >/dev/null 2>&1 &&
     flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$flatpak_app"; then
     logsuccess "$flatpak_app: já instalado"
   else
     loginfo "$flatpak_app: pendente (Flatpak)"
+  fi
+done
+for flatpak_app in "${cosmic_flatpak_apps[@]}"; do
+  if command -v flatpak >/dev/null 2>&1 &&
+    flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$flatpak_app"; then
+    logsuccess "$flatpak_app: já instalado"
+  else
+    loginfo "$flatpak_app: pendente (COSMIC Flatpak)"
   fi
 done
 
@@ -1207,7 +1221,7 @@ backup_and_link "$REPO_DIR/tmux/.tmux.conf" "$HOME/.tmux.conf"
 backup_and_link "$REPO_DIR/ghostty" "$HOME/.config/ghostty"
 backup_and_link "$REPO_DIR/fastfetch" "$HOME/.config/fastfetch"
 
-# Desktop applications distributed through Flathub.
+# Desktop applications distributed through Flathub and COSMIC applets.
 if command -v flatpak >/dev/null 2>&1; then
   loginfo "Configurando Flathub e aplicativos gráficos..."
 
@@ -1227,6 +1241,27 @@ if command -v flatpak >/dev/null 2>&1; then
 
   else
     loginfo "Flathub ausente; pulando instalação dos aplicativos Flatpak."
+  fi
+
+  if [[ ${#cosmic_flatpak_apps[@]} -gt 0 ]]; then
+    run_install_job "Configure COSMIC Flatpak repository" \
+      flatpak remote-add --user --if-not-exists cosmic \
+      https://apt.pop-os.org/cosmic/cosmic.flatpakrepo
+  fi
+
+  if [[ ${#cosmic_flatpak_apps[@]} -gt 0 ]] &&
+    flatpak remotes --columns=name | grep -Fxq cosmic; then
+    for flatpak_app in "${cosmic_flatpak_apps[@]}"; do
+      if flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$flatpak_app"; then
+        logsuccess "$flatpak_app já instalado; pulando."
+      else
+        run_install_job "Install COSMIC applet $flatpak_app" \
+          flatpak install --user --noninteractive --assumeyes \
+          cosmic "$flatpak_app"
+      fi
+    done
+  elif [[ ${#cosmic_flatpak_apps[@]} -gt 0 ]]; then
+    loginfo "Repositório COSMIC ausente; pulando applets COSMIC."
   fi
 
   add_install_path "$HOME/.local/share/flatpak/exports/bin"
