@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-dotfiles-source-code">
+    <comment>Source code</comment>
+    <sub-class-of type="text/plain" />
+    <!--
+      MPEG transport streams use these same extensions. Equal glob weights
+      intentionally make MIME sniffing decide between source text and video.
+    -->
+    <glob pattern="*.ts" weight="50" />
+    <glob pattern="*.mts" weight="50" />
+  </mime-type>
+</mime-info>

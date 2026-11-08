@@ -1333,7 +1333,18 @@ done
 # associations late so applications installed by this run are discoverable.
 configure_default_desktop_apps() {
   local code_desktop="" vlc_desktop="" app_dir desktop_file desktop_id mime_type
+  local mime_data_dir mime_package_dir
   local temp_file extension
+  local -a code_extensions=(
+    txt text md mdx rst adoc org csv tsv log conf cfg ini env webmanifest
+    py pyw pyi pyx pxd pxi js jsx mjs cjs cts tsx json json5 jsonc map ipynb
+    yaml yml toml xml xsd xsl xslt html htm css scss sass less styl sh bash zsh fish
+    ps1 psm1 bat cmd go rs c h cc cpp cxx hpp hxx hh swift m mm java kt kts
+    scala sc sql graphql graphqls gql proto svelte vue astro php phtml rb rake gemspec
+    pl pm lua r R jl ex exs heex eex erl hrl hs lhs clj cljs cljc edn fs fsx
+    vb cs csx dart nim zig nix tf tfvars hcl make cmake gradle properties lock
+    dockerfile containerfile diff patch tex typ typst vim elisp lisp scm
+  )
   local -a application_dirs=(
     "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
     "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
@@ -1351,6 +1362,21 @@ configure_default_desktop_apps() {
   if ! command -v xdg-mime >/dev/null 2>&1; then
     loginfo "xdg-mime indisponível; pulando aplicativos padrão."
     return 0
+  fi
+
+  # .ts and .mts are shared by TypeScript source and MPEG transport video.
+  # Register equal-weight text globs so MIME sniffing can distinguish source
+  # text from real transport streams instead of treating every .mts as video.
+  mime_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/mime"
+  mime_package_dir="$mime_data_dir/packages"
+  mkdir -p "$mime_package_dir"
+  backup_and_link \
+    "$REPO_DIR/desktop/mime/packages/dotfiles-source-code.xml" \
+    "$mime_package_dir/dotfiles-source-code.xml"
+  if command -v update-mime-database >/dev/null 2>&1; then
+    if ! update-mime-database "$mime_data_dir"; then
+      loginfo "Não foi possível atualizar o banco MIME do usuário."
+    fi
   fi
 
   for desktop_id in "${code_candidates[@]}"; do
@@ -1375,6 +1401,7 @@ configure_default_desktop_apps() {
 
   if [[ -n "$code_desktop" ]]; then
     loginfo "Definindo VS Code como padrão para formatos de texto e código..."
+    xdg-mime default "$code_desktop" text/x-dotfiles-source-code >/dev/null 2>&1 || true
     if [[ -r /usr/share/mime/types ]]; then
       while IFS= read -r mime_type; do
         [[ "$mime_type" == text/* ]] || continue
@@ -1384,13 +1411,14 @@ configure_default_desktop_apps() {
 
     # Resolve extensions too: several source formats are registered as
     # application/* or have MIME names that vary between distro releases.
-    for extension in txt md py pyw pyi ts tsx js jsx mjs cjs json jsonc yaml yml \
-      toml xml html css scss sass less sh bash zsh fish go rs c h cc cpp hpp \
-      java kt sql graphql proto svelte vue; do
+    for extension in "${code_extensions[@]}"; do
       temp_file=$(mktemp --suffix=".$extension") || continue
       mime_type=$(xdg-mime query filetype "$temp_file" 2>/dev/null || true)
       rm -f -- "$temp_file"
       if [[ -n "$mime_type" ]]; then
+        case "$mime_type" in
+          image/*|audio/*|video/*) continue ;;
+        esac
         xdg-mime default "$code_desktop" "$mime_type" >/dev/null 2>&1 || true
       fi
     done
