@@ -9,8 +9,15 @@ if [[ "$(git rev-parse --show-toplevel)" != "$repo_root" ]]; then
   printf 'Run setup_git_hooks from a dotfiles checkout.\n' >&2
   exit 1
 fi
-if [[ ! -x .githooks/pre-commit || ! -x scripts/check_staged ]]; then
-  printf 'Dotfiles hook or checker is missing or not executable.\n' >&2
+if [[ ! -f .githooks/pre-commit || ! -f scripts/check_staged ]]; then
+  printf 'Dotfiles hook or checker is missing.\n' >&2
+  exit 1
+fi
+# Some filesystems (including NTFS checkouts) do not preserve Git executable
+# bits. Restore them before asking Git to invoke the hook and its checker.
+if ! chmod +x .githooks/pre-commit scripts/check_staged ||
+  [[ ! -x .githooks/pre-commit || ! -x scripts/check_staged ]]; then
+  printf 'Could not mark the dotfiles hook and checker executable.\n' >&2
   exit 1
 fi
 

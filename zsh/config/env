@@ -4,6 +4,19 @@
 # Keep private ~/.env files and credential lookups in the interactive loader.
 . "$DOTFILES_DIR/config/paths.sh"
 
+# Keep JavaScript runtimes and package managers available in every Zsh,
+# including login and non-interactive shells.
+export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
+export PNPM_HOME="${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}"
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+path=("$BUN_INSTALL/bin" "$PNPM_HOME" "${path[@]}")
+typeset -gU path
+
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  . "$NVM_DIR/nvm.sh"
+  nvm use --silent default >/dev/null 2>&1 || true
+fi
+
 # Zsh does not read /etc/profile. Supply a UTF-8 default for bare sessions,
 # including SSH commands, but preserve explicit locale choices (even C).
 # Never set LC_ALL: callers must remain able to override individual categories.

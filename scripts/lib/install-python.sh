@@ -4,6 +4,35 @@
 # The caller supplies logging, run_remote_script and require_new_toolchain_dir.
 # shellcheck disable=SC2034 # PYTHON_SETUP_STEP is consumed by install.sh.
 
+install_uv_tool_if_missing() {
+  local package=$1 interpreter=${2:-} binary
+  local -a binaries=()
+
+  case "$package" in
+    pip-check-reqs) binaries=(pip-missing-reqs pip-extra-reqs) ;;
+    tavily-cli) binaries=(tavily) ;;
+    *) binaries=("$package") ;;
+  esac
+
+  if (( ${#binaries[@]} )) && command -v "${binaries[0]}" >/dev/null 2>&1; then
+    local all_present=1
+    for binary in "${binaries[@]}"; do
+      command -v "$binary" >/dev/null 2>&1 || all_present=0
+    done
+    if (( all_present )); then
+      logsuccess "Ferramenta Python $package já instalada; pulando."
+      return 0
+    fi
+  fi
+
+  if [[ -n "$interpreter" ]]; then
+    run_install_job "Install Python tool $package" \
+      uv tool install "$package" --python "$interpreter" --no-python-downloads
+  else
+    run_install_job "Install Python tool $package" uv tool install "$package"
+  fi
+}
+
 configure_install_python() {
   local python_version pyenv_init tool python_path
   # This function is called in an if: Bash disables errexit throughout its body.
@@ -26,10 +55,8 @@ configure_install_python() {
       fi
     fi
     for tool in pre-commit pyright mypy ruff ty deptry pip-check-reqs scons tavily-cli; do
-      PYTHON_SETUP_STEP="Install or update $tool with uv"
-      run_install_job "Install Python tool $tool" \
-        uv tool install --upgrade "$tool" --python /usr/bin/python3 \
-        --no-python-downloads || return $?
+      PYTHON_SETUP_STEP="Install $tool with uv"
+      install_uv_tool_if_missing "$tool" /usr/bin/python3 || return $?
     done
     PYTHON_SETUP_STEP="Sync the dotfiles development environment"
     run_install_job "Sync Python project environment" \
@@ -93,9 +120,8 @@ configure_install_python() {
   pyenv global "$python_version" || return $?
 
   for tool in pre-commit pyright mypy ruff ty deptry pip-check-reqs scons tavily-cli; do
-    PYTHON_SETUP_STEP="Install or update $tool with uv"
-    run_install_job "Install Python tool $tool" \
-      uv tool install --upgrade "$tool" || return $?
+    PYTHON_SETUP_STEP="Install $tool with uv"
+    install_uv_tool_if_missing "$tool" || return $?
   done
 
   PYTHON_SETUP_STEP="Resolve the pyenv interpreter"

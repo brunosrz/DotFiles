@@ -31,7 +31,8 @@ skipped_install_jobs=""
 LAST_INSTALL_JOB_SKIPPED=0
 
 export BUN_INSTALL="$HOME/.bun"
-export PATH="$REPO_DIR/scripts:$BUN_INSTALL/bin:$HOME/.local/bin:$HOME/.pyenv/bin:$HOME/.pyenv/shims:$HOME/.cargo/bin:$HOME/.local/share/flatpak/exports/bin:$PATH"
+export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
+export PATH="$REPO_DIR/scripts:$BUN_INSTALL/bin:$PNPM_HOME:$HOME/.local/bin:$HOME/.pyenv/bin:$HOME/.pyenv/shims:$HOME/.cargo/bin:$HOME/.local/share/flatpak/exports/bin:$PATH"
 
 add_install_path() {
   local directory
@@ -201,14 +202,6 @@ if [[ ! -d "$REPO_DIR/scripts/lib" ]]; then
   exit 1
 fi
 
-confirm_installation
-
-configure_install_interaction
-
-if [[ "${OM_INSTALL_ASSUME_YES:-0}" == "1" ]]; then
-  loginfo "Unattended mode: prompts disabled; sudo must already be authorized."
-fi
-
 OP_SYSTEM=""
 
 case "$(uname -s)" in
@@ -238,6 +231,76 @@ case "$(uname -s)" in
     ;;
 esac
 
+# Build the inventory once, before package installation, and reuse it during
+# final verification. This makes the initial report match the actual toolchain.
+required_commands=(
+  git gh zsh tmux python3 fastfetch fd fzf bat shellcheck
+)
+if [[ "$OP_SYSTEM" == lfs ]]; then
+  required_commands+=(brew)
+elif [[ "$OP_SYSTEM" != alpine ]]; then
+  required_commands+=(pyenv)
+fi
+if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
+  required_commands+=(node npm pnpm prettier bun claude omniroute uv pyright ruff ty scons pre-commit)
+  if [[ "$OP_SYSTEM" != alpine && "$OP_SYSTEM" != lfs ]]; then
+    required_commands+=(python)
+  fi
+fi
+
+preflight_has_command() {
+  local name=$1
+  command -v "$name" >/dev/null 2>&1 && return 0
+  case "$name" in
+    fd) command -v fdfind >/dev/null 2>&1 && return 0 ;;
+    bat) command -v batcat >/dev/null 2>&1 && return 0 ;;
+    node|npm)
+      local candidate
+      for candidate in "$HOME"/.nvm/versions/node/*/bin/"$name"; do
+        [[ -x "$candidate" ]] && return 0
+      done
+      ;;
+  esac
+  return 1
+}
+
+loginfo "Pré-verificação: itens já instalados serão pulados."
+for required_command in "${required_commands[@]}"; do
+  if preflight_has_command "$required_command"; then
+    logsuccess "$required_command: já instalado"
+  else
+    loginfo "$required_command: pendente"
+  fi
+done
+
+flatpak_apps=(io.missioncenter.MissionCenter com.github.hluk.copyq)
+for flatpak_app in "${flatpak_apps[@]}"; do
+  if command -v flatpak >/dev/null 2>&1 &&
+    flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$flatpak_app"; then
+    logsuccess "$flatpak_app: já instalado"
+  else
+    loginfo "$flatpak_app: pendente (Flatpak)"
+  fi
+done
+
+if dpkg-query -W -f='${db:Status-Abbrev}' git-desktop 2>/dev/null | grep -q '^ii'; then
+  logsuccess "GitDesktop: já instalado"
+else
+  loginfo "GitDesktop: pendente"
+fi
+if command -v ghostty >/dev/null 2>&1; then
+  logsuccess "Ghostty: já instalado"
+else
+  loginfo "Ghostty: pendente"
+fi
+
+confirm_installation
+configure_install_interaction
+
+if [[ "${OM_INSTALL_ASSUME_YES:-0}" == "1" ]]; then
+  loginfo "Unattended mode: prompts disabled; sudo must already be authorized."
+fi
+
 # Pop!_OS and Ubuntu use APT.
 install_apt_platform_packages() {
   local packages=(
@@ -248,8 +311,6 @@ install_apt_platform_packages() {
     build-essential
     make
     pkg-config
-    zsh
-    tmux
     fzf
     fd-find
     bat
@@ -276,8 +337,18 @@ install_apt_platform_packages() {
   loginfo "Atualizando índices do APT..."
   run_install_job "APT index update" sudo apt-get update
 
-  loginfo "Instalando pacotes essenciais..."
-  run_install_job "APT essential packages" sudo apt-get install -y "${packages[@]}"
+  local missing_packages=() package
+  for package in "${packages[@]}"; do
+    if ! dpkg-query -W -f='${db:Status-Abbrev}' "$package" 2>/dev/null | grep -q '^ii'; then
+      missing_packages+=("$package")
+    fi
+  done
+  if (( ${#missing_packages[@]} )); then
+    loginfo "Instalando pacotes essenciais ausentes: ${missing_packages[*]}"
+    run_install_job "APT essential packages" sudo apt-get install -y "${missing_packages[@]}"
+  else
+    logsuccess "Pacotes essenciais já instalados; pulando."
+  fi
 
   # Fastfetch is absent from the default Ubuntu 24.04 repositories.
   if ! command -v fastfetch >/dev/null 2>&1; then
@@ -361,10 +432,15 @@ else
     # shellcheck disable=SC1091
     . "$NVM_DIR/nvm.sh"
 
-    # shellcheck disable=SC2016 # The child Bash expands NVM_DIR.
-    run_install_job "Install Node.js LTS with nvm" bash -c \
-      'source "$NVM_DIR/nvm.sh" && nvm install --lts'
-    if nvm use --silent --lts >/dev/null 2>&1; then
+    if [[ "$(nvm version 'lts/*')" == "N/A" ]]; then
+      # shellcheck disable=SC2016 # The child Bash expands NVM_DIR.
+      run_install_job "Install Node.js LTS with nvm" bash -c \
+        'source "$NVM_DIR/nvm.sh" && nvm install --lts'
+    else
+      logsuccess "Node.js LTS já instalado pelo NVM; pulando instalação."
+    fi
+    nvm alias default "lts/*" >/dev/null
+    if nvm use --silent default >/dev/null 2>&1; then
       add_install_path "$NVM_BIN"
       set -u
     else
@@ -381,32 +457,39 @@ fi
 # Bun, Claude Code and OmniRoute.
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
 
-  if ! command -v bun >/dev/null 2>&1; then
+  if [[ ! -x "$BUN_INSTALL/bin/bun" ]]; then
     loginfo "Instalando Bun..."
     run_remote_script /bin/bash https://bun.com/install
   fi
 
-  if command -v bun >/dev/null 2>&1; then
+  if [[ -x "$BUN_INSTALL/bin/bun" ]]; then
     add_install_path "$BUN_INSTALL/bin"
 
-    if ! command -v prettier >/dev/null 2>&1; then
-      run_install_job "Install Prettier with Bun" bun add --global prettier
+    if [[ ! -x "$BUN_INSTALL/bin/pnpm" && ! -x "$PNPM_HOME/pnpm" ]]; then
+      run_install_job "Install pnpm with Bun" "$BUN_INSTALL/bin/bun" \
+        add --global pnpm
+      add_install_path "$BUN_INSTALL/bin" "$PNPM_HOME"
+    fi
+
+    if [[ ! -x "$BUN_INSTALL/bin/prettier" ]]; then
+      run_install_job "Install Prettier with Bun" "$BUN_INSTALL/bin/bun" \
+        add --global prettier
       add_install_path "$BUN_INSTALL/bin"
     fi
 
-    if ! command -v claude >/dev/null 2>&1; then
+    if [[ ! -x "$BUN_INSTALL/bin/claude" ]]; then
       loginfo "Instalando Claude Code CLI..."
 
       run_install_job "Install Claude Code with Bun" \
-        bun add --global @anthropic-ai/claude-code
+        "$BUN_INSTALL/bin/bun" add --global @anthropic-ai/claude-code
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
-    if ! command -v omniroute >/dev/null 2>&1; then
+    if [[ ! -x "$BUN_INSTALL/bin/omniroute" ]]; then
       loginfo "Instalando OmniRoute CLI..."
 
       run_install_job "Install OmniRoute with Bun" \
-        bun add --global omniroute@latest
+        "$BUN_INSTALL/bin/bun" add --global omniroute@latest
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
   else
@@ -432,37 +515,63 @@ else
   loginfo "Continuando instalação das demais ferramentas."
 fi
 
-# Desktop applications distributed through Flathub.
-if command -v flatpak >/dev/null 2>&1; then
-  loginfo "Configurando Flathub e aplicativos gráficos..."
+# Git is a bootstrap dependency for NVM/pyenv; install gh and the terminal/
+# desktop tools after Python, then configure Git below.
+install_post_python_packages() {
+  local manager requested package
+  local -a packages=()
+  manager=$(install_package_manager "$OP_SYSTEM") || return $?
 
-  run_install_job "Configure Flathub" flatpak remote-add --user --if-not-exists flathub \
-    https://flathub.org/repo/flathub.flatpakrepo
+  case "$manager" in
+    apt|dnf|pacman|apk|linuxbrew) ;;
+    *) logerror "Gerenciador não suportado para ferramentas pós-Python: $manager"; return 1 ;;
+  esac
 
-  if flatpak remotes --columns=name | grep -Fxq flathub; then
-    flatpak_apps=(
-      io.missioncenter.MissionCenter
-      com.github.hluk.copyq
-      org.godotengine.Godot
-      com.mojang.Minecraft
-    )
-    for flatpak_app in "${flatpak_apps[@]}"; do
-      run_install_job "Install Flatpak $flatpak_app" \
-        flatpak install --user --noninteractive --assumeyes --or-update \
-        flathub "$flatpak_app"
-    done
+  for requested in "$@"; do
+    case "$requested:$manager" in
+      gh:pacman|gh:apk) package=github-cli ;;
+      *) package=$requested ;;
+    esac
+    if ! command -v "$requested" >/dev/null 2>&1; then
+      packages+=("$package")
+    fi
+  done
+  (( ${#packages[@]} )) || return 0
 
-  else
-    loginfo "Flathub ausente; pulando instalação dos aplicativos Flatpak."
-  fi
+  loginfo "Instalando ferramentas pós-Python: $*..."
+  case "$manager" in
+    apt)
+      run_install_job "Install $* with APT" \
+        sudo apt-get install -y "${packages[@]}"
+      ;;
+    dnf)
+      run_install_job "Install $* with DNF" \
+        sudo dnf install -y "${packages[@]}"
+      ;;
+    pacman)
+      local -a pacman_options=(-S --needed)
+      [[ "${OM_INSTALL_ASSUME_YES:-0}" != 1 ]] || pacman_options+=(--noconfirm)
+      run_install_job "Install $* with Pacman" \
+        sudo pacman "${pacman_options[@]}" "${packages[@]}"
+      ;;
+    apk)
+      run_install_job "Install $* with APK" \
+        run_install_privileged "$OP_SYSTEM" apk add "${packages[@]}"
+      ;;
+    linuxbrew)
+      run_install_job "Install $* with Homebrew" \
+        brew install "${packages[@]}"
+      ;;
+  esac
+}
 
-  add_install_path "$HOME/.local/share/flatpak/exports/bin"
-fi
+install_post_python_packages gh
 
 # GitDesktop's official Linux .deb registers a native desktop application.
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]] &&
-  ! dpkg-query -W -f='${db:Status-Abbrev}' gitdesktop 2>/dev/null | grep -q '^ii'; then
+  ! dpkg-query -W -f='${db:Status-Abbrev}' git-desktop 2>/dev/null | grep -q '^ii'; then
+  # shellcheck disable=SC2016 # The child Bash expands the downloaded installer variables.
   run_install_job "Install GitDesktop" bash -c '
     set -Eeuo pipefail
     deb_file=$(mktemp --suffix=.deb /tmp/gitdesktop.XXXXXX)
@@ -477,11 +586,14 @@ fi
 # Ghostty is in Arch's package list; Pop!/Ubuntu use native packages when
 # available and the Ubuntu-compatible .deb installer on supported releases.
 if ! command -v ghostty >/dev/null 2>&1; then
-  if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
+  if [[ "$(install_package_manager "$OP_SYSTEM")" == pacman ]]; then
+    install_post_python_packages ghostty
+  elif [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
     apt-cache show ghostty >/dev/null 2>&1; then
     run_install_job "Install Ghostty from APT" sudo apt-get install -y ghostty
   elif [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]] &&
     [[ "${VERSION_ID:-}" == 24.04 || "${VERSION_ID:-}" == 26.04 ]]; then
+    # shellcheck disable=SC2016 # The child Bash expands the downloaded installer variables.
     run_install_job "Install Ghostty on Pop!_OS/Ubuntu" bash -c '
       set -Eeuo pipefail
       work_dir=$(mktemp -d /tmp/ghostty-install.XXXXXX)
@@ -497,6 +609,9 @@ if ! command -v ghostty >/dev/null 2>&1; then
     loginfo "Ghostty indisponível nos canais configurados para $OP_SYSTEM."
   fi
 fi
+
+# Zsh and tmux are installed after the Python toolchain with the Git tools.
+install_post_python_packages zsh tmux
 
 # Zsh.
 if ! command -v zsh >/dev/null 2>&1; then
@@ -595,50 +710,46 @@ else
   loginfo "Sessão não interativa; configure ~/.gitconfig.local posteriormente."
 fi
 
+# Git hooks. Invoke through Bash because this checkout may be on NTFS,
+# where executable mode bits are not preserved.
+loginfo "Configurando Git hooks..."
+
+bash "$REPO_DIR/scripts/setup_git_hooks"
+
 # Other configurations.
 backup_and_link "$REPO_DIR/tmux/.tmux.conf" "$HOME/.tmux.conf"
 backup_and_link "$REPO_DIR/ghostty" "$HOME/.config/ghostty"
 backup_and_link "$REPO_DIR/fastfetch" "$HOME/.config/fastfetch"
 
+# Desktop applications distributed through Flathub.
+if command -v flatpak >/dev/null 2>&1; then
+  loginfo "Configurando Flathub e aplicativos gráficos..."
+
+  run_install_job "Configure Flathub" flatpak remote-add --user --if-not-exists flathub \
+    https://flathub.org/repo/flathub.flatpakrepo
+
+  if flatpak remotes --columns=name | grep -Fxq flathub; then
+    for flatpak_app in "${flatpak_apps[@]}"; do
+      if flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$flatpak_app"; then
+        logsuccess "$flatpak_app já instalado; pulando."
+      else
+        run_install_job "Install Flatpak $flatpak_app" \
+          flatpak install --user --noninteractive --assumeyes \
+          flathub "$flatpak_app"
+      fi
+    done
+
+  else
+    loginfo "Flathub ausente; pulando instalação dos aplicativos Flatpak."
+  fi
+
+  add_install_path "$HOME/.local/share/flatpak/exports/bin"
+fi
+
 # Final verification.
 loginfo "Verificando a instalação..."
 
-required_commands=(
-  git
-  zsh
-  tmux
-  python3
-  fastfetch
-  fd
-  fzf
-  bat
-  shellcheck
-)
-
-if [[ "$OP_SYSTEM" == lfs ]]; then
-  required_commands+=(brew)
-fi
-
-if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
-  required_commands+=(
-    node
-    prettier
-    bun
-    claude
-    omniroute
-  )
-
-  if [[ "$OP_SYSTEM" == alpine ]]; then
-    required_commands+=(pyright)
-  fi
-fi
-
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" && -z "$python_failure" ]]; then
-  required_commands+=(uv pyright ruff ty scons pre-commit)
-
-  if [[ "$OP_SYSTEM" != alpine && "$OP_SYSTEM" != lfs ]]; then
-    required_commands+=(pyenv python)
-  fi
 
   for development_tool in python pyright ruff; do
     if [[ ! -x "$REPO_DIR/.venv/bin/$development_tool" ]]; then
@@ -653,7 +764,7 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" && -z "$python_failure" ]]; then
 fi
 
 for required_command in "${required_commands[@]}"; do
-  if ! command -v "$required_command" >/dev/null 2>&1; then
+  if ! preflight_has_command "$required_command"; then
     if [[ -n "$skipped_install_jobs" ]]; then
       loginfo "Comando ausente após job pulado: $required_command"
     else
@@ -680,11 +791,6 @@ for required_link in "${required_links[@]}"; do
     exit 1
   fi
 done
-
-# Git hooks.
-loginfo "Configurando Git hooks..."
-
-"$REPO_DIR/scripts/setup_git_hooks"
 
 # Final status.
 if [[ -n "$python_failure" ]]; then

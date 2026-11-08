@@ -7,14 +7,16 @@ Este repositório tem como alvo somente o Linux.
 
 O instalador oferece suporte a Ubuntu/Pop!_OS, Debian, Fedora (incluindo Fedora
 Asahi Remix), Arch/Omarchy, Alpine e LFS. Ele rejeita sistemas baseados em
-OSTree e distribuições desconhecidas. GitDesktop é instalado pelo `.deb` oficial
-em sistemas APT x64. Zen Browser fica para instalação manual. Mission Center,
-CopyQ, Godot Engine e Minecraft Launcher são instalados pelo Flathub. Godot e
-Minecraft ficam disponíveis pelos comandos `godot` e `minecraft`. Ghostty é instalado pelo pacote nativo quando
+OSTree e distribuições desconhecidas. Depois de Node/Bun e da suíte Python, o
+instalador prepara GitHub CLI, GitDesktop, Ghostty, Zsh, tmux e seus arquivos de
+configuração. Git permanece entre os pré-requisitos de bootstrap. GitDesktop é
+instalado pelo `.deb` oficial em sistemas APT x64. Zen Browser fica para
+instalação manual. Mission Center e CopyQ são instalados pelo Flathub. Ghostty
+é instalado pelo pacote nativo quando
 disponível; no Pop!_OS/Ubuntu 24.04 ou 26.04, usa o instalador de `.deb`
-compatível. O OpenJDK 21 também é instalado e priorizado no `PATH` do Zsh.
-Prettier, Claude Code e OmniRoute são instalados globalmente pelo Bun; o CLI do
-OmniRoute é `omniroute`.
+compatível.
+pnpm, Prettier, Claude Code e OmniRoute são instalados globalmente pelo Bun; o
+CLI do OmniRoute é `omniroute`.
 As seleções de pacotes estão em [`config/packages.list`](config/packages.list)
 e se aplicam às distribuições Linux compatíveis. Os IDs das distribuições e os
 gerenciadores de pacotes estão em
@@ -26,11 +28,11 @@ Até agora, não encontramos grandes problemas. Isso não garante que o instalad
 funcione na sua máquina.
 
 Antes de executar qualquer coisa, abra `install.sh` e confira o que ele faz. O
-script instala pacotes e configura o shell, Ghostty, Git, tmux, GitDesktop,
-Mission Center, CopyQ, Godot, Minecraft Java Edition, OpenJDK 21 e OmniRoute.
+script instala pacotes e configura o shell, Git, GitHub CLI (`gh`), Ghostty,
+tmux, GitDesktop, Mission Center, CopyQ e OmniRoute.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos
-globais podem depender do ambiente gráfico. Faça login no launcher com sua
-conta Microsoft depois da instalação. As extensões do VS Code aparecem apenas
+globais podem depender do ambiente gráfico. As extensões do VS Code aparecem
+apenas
 como recomendações em
 `.vscode/extensions.json`; o instalador não as instala.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script

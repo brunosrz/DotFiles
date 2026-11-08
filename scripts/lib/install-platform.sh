@@ -122,6 +122,17 @@ install_platform_packages() {
   local native_packages=() brew_packages=() pacman_options=(-S --needed)
   local runtime_only=0
 
+  platform_package_installed() {
+    local package=$1
+    case "$manager" in
+      apt) dpkg-query -W -f='${db:Status-Abbrev}' "$package" 2>/dev/null | grep -q '^ii' ;;
+      dnf) rpm -q "$package" >/dev/null 2>&1 ;;
+      pacman) pacman -Q "$package" >/dev/null 2>&1 ;;
+      apk) apk info -e "$package" >/dev/null 2>&1 ;;
+      *) return 1 ;;
+    esac
+  }
+
   case "$manager" in
     linuxbrew)
       # Fedora-derived minimal roots need this for downloaded Node binaries.
@@ -170,45 +181,65 @@ install_platform_packages() {
     case ",$platforms," in
       *",$platform,"*|*",$manager,"*)
         case "$provider" in
-          native) native_packages+=("$package") ;;
+          native)
+            if platform_package_installed "$package"; then
+              logsuccess "$package já instalado; pulando."
+            else
+              native_packages+=("$package")
+            fi
+            ;;
           brew) brew_packages+=("$package") ;;
         esac
         ;;
     esac
   done < "$REPO_DIR/config/packages.list"
 
-  loginfo "Installing $platform development and terminal packages..."
+  if (( ${#native_packages[@]} )); then
+    loginfo "Installing missing $platform development and terminal packages..."
+  else
+    logsuccess "Platform packages already installed; skipping native package install."
+  fi
   case "$manager" in
     apk)
       # Use the host's configured repositories; no distro upgrade or glibc layer.
-      run_install_job "Install Alpine platform packages" \
-        run_install_privileged "$platform" apk add "${native_packages[@]}"
+      if (( ${#native_packages[@]} )); then
+        run_install_job "Install Alpine platform packages" \
+          run_install_privileged "$platform" apk add "${native_packages[@]}"
+      fi
       return $?
       ;;
     apt)
-      run_install_job "APT platform index update" \
-        sudo DEBIAN_FRONTEND=noninteractive apt-get update || return $?
-      run_install_job "Install APT platform packages" \
-        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-        "${native_packages[@]}" || return $?
+      if (( ${#native_packages[@]} )); then
+        run_install_job "APT platform index update" \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update || return $?
+        run_install_job "Install APT platform packages" \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+          "${native_packages[@]}" || return $?
+      fi
       ;;
     dnf)
       # Preserve Asahi/host repositories, kernels, graphics and services.
-      run_install_job "Install DNF platform packages" \
-        sudo dnf install -y "${native_packages[@]}" || return $?
+      if (( ${#native_packages[@]} )); then
+        run_install_job "Install DNF platform packages" \
+          sudo dnf install -y "${native_packages[@]}" || return $?
+      fi
       ;;
     pacman)
       # Use the host's existing sync database. Never perform a partial upgrade
       # (-Sy) or take over Omarchy's system-update/repository policy.
-      if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
-        pacman_options+=(--noconfirm)
+      if (( ${#native_packages[@]} )); then
+        if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
+          pacman_options+=(--noconfirm)
+        fi
+        run_install_job "Install Pacman platform packages" \
+          sudo pacman "${pacman_options[@]}" "${native_packages[@]}" || return $?
       fi
-      run_install_job "Install Pacman platform packages" \
-        sudo pacman "${pacman_options[@]}" "${native_packages[@]}" || return $?
       ;;
   esac
 
   install_homebrew
-  run_install_job "Install Homebrew platform packages" \
-    brew install "${brew_packages[@]}"
+  if (( ${#brew_packages[@]} )); then
+    run_install_job "Install Homebrew platform packages" \
+      brew install "${brew_packages[@]}"
+  fi
 }

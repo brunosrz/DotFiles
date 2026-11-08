@@ -64,41 +64,13 @@ if [[ "$(uname -s)" == "Linux" ]]; then
 fi
 
 
-# bun completions
+# Bun completions
 [ -s "$HOME/.oh-my-zsh/completions/_bun" ] && source "$HOME/.oh-my-zsh/completions/_bun"
-
-# bun
-export BUN_INSTALL="$HOME/.bun"
-PATH="$BUN_INSTALL/bin:$PATH"
 
 # Added by Antigravity
 PATH="$HOME/.antigravity/antigravity/bin:$PATH"
 
-# pnpm
-export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
-case ":$PATH:" in
-  *":$PNPM_HOME:"*) ;;
-  *) export PATH="$PNPM_HOME:$PATH" ;;
-esac
-# pnpm end
-
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-
-# Prefer the pinned Java 21 runtime for Minecraft and development tools.
-if [[ -x /usr/lib/jvm/java-21-openjdk-amd64/bin/java ]]; then
-  export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-elif [[ -x /usr/lib/jvm/java-21-openjdk-arm64/bin/java ]]; then
-  export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-arm64
-elif [[ -x /usr/lib/jvm/java-21-openjdk/bin/java ]]; then
-  export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
-elif [[ -n ${HOMEBREW_PREFIX:-} && -x "$HOMEBREW_PREFIX/opt/openjdk@21/bin/java" ]]; then
-  export JAVA_HOME="$HOMEBREW_PREFIX/opt/openjdk@21"
-fi
-if [[ -n ${JAVA_HOME:-} && -x "$JAVA_HOME/bin/java" ]]; then
-  path=("$JAVA_HOME/bin" "${path[@]}")
-fi
 
 # LFS owns the base tools; Brew's transitive dependencies must not shadow them.
 if [[ "$OSTYPE" == linux* ]] && {

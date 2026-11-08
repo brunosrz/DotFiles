@@ -33,9 +33,6 @@ fedora native gdbm-devel
 apt,fedora,arch native gettext
 apt,fedora,arch native flatpak
 apt,fedora,arch native git
-apt native openjdk-21-jre
-fedora native java-21-openjdk
-arch native jre21-openjdk
 fedora native glibc-langpack-en
 apt,fedora,arch native htop
 fedora,arch native just
@@ -82,7 +79,6 @@ fedora native tcl-devel
 apt,fedora,arch native tk
 apt native tk-dev
 fedora native tk-devel
-fedora,arch native tmux
 apt,fedora,arch native vlc
 apt,fedora,arch native tree
 apt,fedora,arch native unzip
@@ -95,8 +91,6 @@ fedora native xz-devel
 arch native zlib
 fedora native zlib-devel
 apt native zlib1g-dev
-apt,fedora,arch native zsh
-arch native ghostty
 arch native zstd
 
 # Alpine uses native musl builds, including the editor's compiled tools.
@@ -114,7 +108,6 @@ alpine native git
 alpine native htop
 alpine native nodejs
 alpine native npm
-alpine native openjdk21-jre
 alpine native python3
 alpine native ripgrep
 alpine native rsync
@@ -123,14 +116,12 @@ alpine native rust-analyzer
 alpine native shadow
 alpine native shellcheck
 alpine native taplo
-alpine native tmux
 alpine native vlc
 alpine native unzip
 alpine native uv
 alpine native wget
 alpine native wl-clipboard
 alpine native xclip
-alpine native zsh
 
 # LFS: skip direct formula requests when the command exists in host paths.
 # Keep these rows separate: their optional fourth field is a command probe,
@@ -149,7 +140,6 @@ lfs brew ffmpeg
 lfs brew fzf
 lfs brew gcc
 lfs brew gettext
-lfs brew gh
 lfs brew git
 lfs brew glow
 lfs brew hf
@@ -163,7 +153,6 @@ lfs brew make
 lfs brew nano
 lfs brew ninja
 lfs brew node
-lfs brew openjdk@21
 lfs brew pandoc
 lfs brew gpatch patch
 lfs brew pkgconf pkg-config
@@ -172,14 +161,12 @@ lfs brew ripgrep rg
 lfs brew rsync
 lfs brew rtk
 lfs brew shellcheck
-lfs brew tmux
 lfs brew trash-cli trash-put
 lfs brew tree
 lfs brew unzip
 lfs brew watch
 lfs brew wget
 lfs brew woff2 woff2_compress
-lfs brew zsh
 
 # tap
 
@@ -195,7 +182,6 @@ apt brew fastfetch
 apt brew font-fira-code-nerd-font
 apt,fedora,arch brew fzf
 apt brew gcc
-apt,fedora,arch brew gh
 apt,fedora,arch brew glow
 apt,fedora,arch brew hf
 apt brew imagemagick
@@ -208,7 +194,6 @@ apt brew pandoc
 apt brew pipes-sh
 apt,fedora,arch brew rtk
 apt,fedora,arch brew shellcheck
-apt,fedora,arch brew tmux
 apt,fedora,arch brew trash-cli
 apt brew vhs
 apt,fedora,arch brew woff2
