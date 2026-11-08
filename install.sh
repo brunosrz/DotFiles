@@ -284,7 +284,7 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
   required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3)
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
-  required_commands+=(wvkbd-mobintl)
+  required_commands+=(onboard)
 fi
 if [[ "$OP_SYSTEM" == lfs ]]; then
   required_commands+=(brew)
@@ -390,7 +390,7 @@ install_apt_platform_packages() {
     python3-pip
     flatpak
     locales
-    wvkbd
+    onboard
     xdg-utils
     vlc
     lm-sensors
@@ -1065,13 +1065,19 @@ if command -v flatpak >/dev/null 2>&1; then
   add_install_path "$HOME/.local/share/flatpak/exports/bin"
 fi
 
-# Provide a searchable launcher so the virtual keyboard can be opened with
-# the mouse when a physical key is unavailable.
-if command -v wvkbd-mobintl >/dev/null 2>&1; then
-  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+# Provide a searchable show/hide launcher so the virtual keyboard can be
+# opened or closed with the mouse when a physical key is unavailable.
+if command -v onboard >/dev/null 2>&1; then
+  applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  mkdir -p "$applications_dir"
+  old_wvkbd_entry="$applications_dir/wvkbd.desktop"
+  if [[ -L "$old_wvkbd_entry" &&
+    "$(readlink "$old_wvkbd_entry")" == "$REPO_DIR/applications/wvkbd.desktop" ]]; then
+    rm -f -- "$old_wvkbd_entry"
+  fi
   backup_and_link \
-    "$REPO_DIR/applications/wvkbd.desktop" \
-    "${XDG_DATA_HOME:-$HOME/.local/share}/applications/wvkbd.desktop"
+    "$REPO_DIR/applications/onboard-toggle.desktop" \
+    "$applications_dir/onboard-toggle.desktop"
 fi
 
 # Final verification.

@@ -40,7 +40,7 @@ funcione na sua máquina.
 Antes de executar qualquer coisa, abra `install.sh` e confira o que ele faz. O
 script instala pacotes e configura o shell, Git, GitHub CLI (`gh`), Ghostty,
 tmux, GitDesktop, Dolphin, Mission Center, CopyQ, Gear Lever, Podman Desktop,
-Warehouse, Flatseal, Obsidian, VLC, teclado virtual wvkbd, LinuxToys, WinBoat e
+Warehouse, Flatseal, Obsidian, VLC, teclado virtual Onboard, LinuxToys, WinBoat e
 OmniRoute.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos
 globais podem depender do ambiente gráfico. O VS Code não é instalado pelo
@@ -48,8 +48,10 @@ dotfiles; suas extensões aparecem como recomendações em
 `.vscode/extensions.json`. No fim, se o VS Code estiver instalado, ele vira o
 aplicativo padrão para texto e código. O VLC é configurado como padrão para
 imagens, áudio e vídeo.
-No Pop!_OS/Ubuntu, wvkbd aparece no menu de aplicativos como “Teclado Virtual”
-e pode ser aberto com o mouse.
+No Pop!_OS/Ubuntu, Onboard aparece no menu como “Teclado Virtual”; o mesmo
+atalho mostra ou oculta o teclado. Ele acompanha o layout ativo do sistema; para
+ABNT2, selecione “Português (Brasil)” nas configurações de teclado do COSMIC.
+No COSMIC, o compositor pode limitar o redimensionamento da janela do Onboard.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script
 `scripts/synchosts`. Os destinos existentes são movidos para uma pasta com data
 e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.

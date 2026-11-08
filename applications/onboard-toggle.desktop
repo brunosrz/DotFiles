@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Teclado Virtual
+GenericName=Teclado na tela
+Comment=Abre ou fecha o teclado virtual Onboard
+Exec=sh -c "busctl --user call org.onboard.Onboard /org/onboard/Onboard/Keyboard org.onboard.Onboard.Keyboard ToggleVisible >/dev/null 2>&1 || onboard --size=1000x320"
+Icon=input-keyboard
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=teclado;virtual;onscreen;keyboard;onboard;
