@@ -25,6 +25,11 @@ SSH; no iOS, use Tailscale junto do Termius.
 Para preparar SSH com uma chave do celular, execute
 `bash ~/dotfiles/scripts/setup-ssh-tailscale`; o assistente instala o que faltar,
 habilita os serviços e adiciona a chave pública em `~/.ssh/authorized_keys`.
+Para usar o teclado do Android como teclado do PC, instale
+[Bluetooth Keyboard & Mouse (Appground IO)](https://play.google.com/store/apps/details?id=io.appground.blek)
+no celular. O aplicativo usa Bluetooth HID e não precisa de um servidor extra
+no computador. O dotfiles instala e habilita BlueZ no Linux; pareie o celular
+com o Pop!_OS nas configurações de Bluetooth e conecte ao PC pelo aplicativo.
 LinuxToys e WinBoat usam o `.deb` mais recente publicado por seus projetos em
 sistemas APT x64. WinBoat requer virtualização KVM habilitada; o instalador
 inclui Podman, Podman Compose e FreeRDP 3. Ghostty é instalado pelo pacote

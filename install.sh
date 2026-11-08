@@ -286,7 +286,7 @@ fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   "$(install_package_manager "$OP_SYSTEM")" == dnf ||
   "$(install_package_manager "$OP_SYSTEM")" == pacman ]]; then
-  required_commands+=(ssh sshd tailscale)
+  required_commands+=(ssh sshd tailscale bluetoothctl)
   case "$(uname -m)" in
     x86_64|aarch64) required_commands+=(rustdesk) ;;
   esac
@@ -449,6 +449,7 @@ install_apt_platform_packages() {
     python3-venv
     python3-pip
     flatpak
+    bluez
     locales
     onboard
     wvkbd
@@ -566,6 +567,9 @@ if command -v systemctl >/dev/null 2>&1; then
       run_install_job "Enable SSH server" sudo systemctl enable --now sshd.service
       ;;
   esac
+  if command -v bluetoothctl >/dev/null 2>&1; then
+    run_install_job "Enable Bluetooth service" sudo systemctl enable --now bluetooth.service
+  fi
 fi
 
 # Homebrew is required only for Linux From Scratch.
