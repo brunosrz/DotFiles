@@ -587,6 +587,26 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
   fi
 fi
 
+# OmniRoute's own command creates its tray-mode login entry for graphical
+# sessions. Keep this optional so CLI/configuration failures do not block setup.
+if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]] &&
+  command -v omniroute >/dev/null 2>&1; then
+  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    if run_install_job "Enable OmniRoute tray autostart" \
+      omniroute autostart enable; then
+      if (( LAST_INSTALL_JOB_SKIPPED )); then
+        loginfo "Configuração de inicialização do OmniRoute foi pulada."
+      else
+        logsuccess "OmniRoute iniciará na bandeja ao entrar na sessão gráfica."
+      fi
+    else
+      loginfo "Não foi possível configurar o tray do OmniRoute; continuando."
+    fi
+  else
+    loginfo "Sem sessão gráfica; pulando a inicialização do OmniRoute na bandeja."
+  fi
+fi
+
 # Python toolchain follows the JavaScript/TypeScript toolchain.
 loginfo "Configurando a toolchain Python..."
 if configure_install_python; then

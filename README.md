@@ -25,6 +25,8 @@ Depois da suíte Python, o instalador instala a versão estável mais recente do
 quando ainda não estiver presente, configura Rust stable pelo rustup com
 rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com
 Go. Os binários ficam em diretórios do usuário incluídos no PATH.
+Em sessões gráficas, também habilita o OmniRoute para iniciar no login em modo
+bandeja, usando o comando de autostart próprio do projeto.
 As seleções de pacotes estão em [`config/packages.list`](config/packages.list)
 e se aplicam às distribuições Linux compatíveis. Os IDs das distribuições e os
 gerenciadores de pacotes estão em
