@@ -283,6 +283,9 @@ fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
   required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3)
 fi
+if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
+  required_commands+=(wvkbd-mobintl)
+fi
 if [[ "$OP_SYSTEM" == lfs ]]; then
   required_commands+=(brew)
 elif [[ "$OP_SYSTEM" != alpine ]]; then
@@ -387,6 +390,8 @@ install_apt_platform_packages() {
     python3-pip
     flatpak
     locales
+    wvkbd
+    xdg-utils
     vlc
     lm-sensors
     nethogs
@@ -1038,6 +1043,15 @@ if command -v flatpak >/dev/null 2>&1; then
   fi
 
   add_install_path "$HOME/.local/share/flatpak/exports/bin"
+fi
+
+# Provide a searchable launcher so the virtual keyboard can be opened with
+# the mouse when a physical key is unavailable.
+if command -v wvkbd-mobintl >/dev/null 2>&1; then
+  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  backup_and_link \
+    "$REPO_DIR/applications/wvkbd.desktop" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/applications/wvkbd.desktop"
 fi
 
 # Final verification.

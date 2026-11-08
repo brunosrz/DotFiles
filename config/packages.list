@@ -82,7 +82,8 @@ apt,fedora,arch native tk
 apt native tk-dev
 fedora native tk-devel
 apt,fedora,arch native vlc
-apt,fedora,arch native xdg-utils
+apt native wvkbd
+apt native xdg-utils
 apt,fedora,arch native tree
 apt,fedora,arch native unzip
 fedora,arch native util-linux
