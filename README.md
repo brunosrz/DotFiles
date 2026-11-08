@@ -30,6 +30,8 @@ Para usar o teclado do Android como teclado do PC, instale
 no celular. O aplicativo usa Bluetooth HID e não precisa de um servidor extra
 no computador. O dotfiles instala e habilita BlueZ no Linux; pareie o celular
 com o Pop!_OS nas configurações de Bluetooth e conecte ao PC pelo aplicativo.
+O instalador também inclui o gerenciador Blueman e inicia seu applet na bandeja
+da sessão para parear e administrar dispositivos Bluetooth graficamente.
 LinuxToys e WinBoat usam o `.deb` mais recente publicado por seus projetos em
 sistemas APT x64. WinBoat requer virtualização KVM habilitada; o instalador
 inclui Podman, Podman Compose e FreeRDP 3. Ghostty é instalado pelo pacote

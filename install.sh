@@ -286,7 +286,7 @@ fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   "$(install_package_manager "$OP_SYSTEM")" == dnf ||
   "$(install_package_manager "$OP_SYSTEM")" == pacman ]]; then
-  required_commands+=(ssh sshd tailscale bluetoothctl)
+  required_commands+=(ssh sshd tailscale bluetoothctl blueman-applet)
   case "$(uname -m)" in
     x86_64|aarch64) required_commands+=(rustdesk) ;;
   esac
@@ -450,6 +450,7 @@ install_apt_platform_packages() {
     python3-pip
     flatpak
     bluez
+    blueman
     locales
     onboard
     wvkbd
