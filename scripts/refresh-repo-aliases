@@ -13,7 +13,7 @@ if [[ -z "$drive_mount" ]]; then
   exit 1
 fi
 
-for required_dir in "$drive_mount/vectora-repos" "$drive_mount/dev"; do
+for required_dir in "$drive_mount/vectora-repos" "$drive_mount/dev" "$drive_mount/worktrees"; do
   if [[ ! -d "$required_dir" ]]; then
     printf 'Pasta não encontrada: %s\n' "$required_dir" >&2
     exit 1
@@ -55,7 +55,7 @@ escape_double_quoted() {
 }
 
 append_aliases() {
-  local collection=$1 directory name alias_name relative_path escaped_path alias_body alias_line
+  local collection=$1 alias_suffix=${2:-} directory name alias_name normalized_name relative_path escaped_path alias_body alias_line
 
   for directory in "$drive_mount/$collection"/*/; do
     [[ -d "$directory" ]] || continue
@@ -63,9 +63,10 @@ append_aliases() {
     name=${name##*/}
     [[ "$name" == .* ]] && continue
 
-    alias_name="to_${name//[^[:alnum:]_-]/_}"
+    normalized_name=${name//[^[:alnum:]_-]/_}
+    alias_name="to_${normalized_name}${alias_suffix}"
     if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
-      alias_name="to_${collection//\//_}_${name//[^[:alnum:]_-]/_}"
+      alias_name="to_${collection//\//_}_${normalized_name}${alias_suffix}"
     fi
     if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
       printf 'Nome de alias duplicado após normalização: %s\n' "$alias_name" >&2
@@ -84,6 +85,7 @@ append_aliases() {
 declare -A used_aliases=()
 append_aliases vectora-repos
 append_aliases dev
+append_aliases worktrees _worktree
 printf '%s\n' "$END_MARKER" >> "$block_file"
 
 if [[ -f "$ALIASES_FILE" ]]; then
@@ -105,5 +107,5 @@ fi
 cat "$block_file" >> "$new_file"
 mv -- "$new_file" "$ALIASES_FILE"
 
-printf 'Aliases atualizados para %s e %s.\n' \
-  "$drive_mount/vectora-repos" "$drive_mount/dev"
+printf 'Aliases atualizados para %s, %s e %s.\n' \
+  "$drive_mount/vectora-repos" "$drive_mount/dev" "$drive_mount/worktrees"
