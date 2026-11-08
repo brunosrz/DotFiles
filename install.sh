@@ -283,8 +283,16 @@ fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
   required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3)
 fi
+if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
+  "$(install_package_manager "$OP_SYSTEM")" == dnf ||
+  "$(install_package_manager "$OP_SYSTEM")" == pacman ]]; then
+  required_commands+=(sshd tailscale)
+  case "$(uname -m)" in
+    x86_64|aarch64) required_commands+=(rustdesk) ;;
+  esac
+fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
-  required_commands+=(onboard)
+  required_commands+=(onboard wvkbd-mobintl)
   case "$(dpkg --print-architecture)" in
     amd64|arm64) required_commands+=(claude-desktop) ;;
   esac
@@ -443,6 +451,8 @@ install_apt_platform_packages() {
     flatpak
     locales
     onboard
+    wvkbd
+    openssh-server
     xdg-utils
     vlc
     lm-sensors
@@ -516,6 +526,46 @@ case "$OP_SYSTEM" in
     ;;
 esac
 hash -r
+
+# Install Tailscale from its official package repository where the upstream
+# installer supports the distro. Arch gets the package from its native repo.
+install_tailscale() {
+  local manager
+  manager=$(install_package_manager "$OP_SYSTEM") || return $?
+
+  if command -v tailscale >/dev/null 2>&1; then
+    logsuccess "Tailscale já instalado; pulando."
+  elif [[ "$manager" == apt || "$manager" == dnf ]]; then
+    run_remote_script /bin/sh https://tailscale.com/install.sh
+  elif [[ "$manager" == pacman ]]; then
+    logerror "Tailscale não foi encontrado após instalar os pacotes da plataforma."
+    return 1
+  else
+    loginfo "Tailscale não está automatizado para $OP_SYSTEM; pulando."
+    return 0
+  fi
+
+  if command -v tailscale >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
+    run_install_job "Enable Tailscale service" sudo systemctl enable --now tailscaled.service
+    if ! tailscale status >/dev/null 2>&1; then
+      loginfo "Para autenticar este computador no tailnet, execute: sudo tailscale up"
+    fi
+  fi
+}
+
+install_tailscale
+
+# Keep SSH available over the private Tailscale network after reboot.
+if command -v systemctl >/dev/null 2>&1; then
+  case "$(install_package_manager "$OP_SYSTEM")" in
+    apt)
+      run_install_job "Enable SSH server" sudo systemctl enable --now ssh.service
+      ;;
+    dnf|pacman)
+      run_install_job "Enable SSH server" sudo systemctl enable --now sshd.service
+      ;;
+  esac
+fi
 
 # Homebrew is required only for Linux From Scratch.
 if [[ "$OP_SYSTEM" == lfs ]]; then
@@ -950,6 +1000,63 @@ install_latest_github_deb() {
   ' dotfiles-github-deb "$repository" "$package"
 }
 
+install_rustdesk() {
+  local manager architecture asset_suffix package_suffix package_label
+  manager=$(install_package_manager "$OP_SYSTEM") || return $?
+
+  if command -v rustdesk >/dev/null 2>&1; then
+    logsuccess "RustDesk já instalado; pulando download."
+  else
+    case "$(uname -m):$manager" in
+      x86_64:apt) architecture=x86_64; asset_suffix="-${architecture}.deb" ;;
+      aarch64:apt) architecture=aarch64; asset_suffix="-${architecture}.deb" ;;
+      x86_64:dnf) architecture=x86_64; asset_suffix=".${architecture}.rpm" ;;
+      aarch64:dnf) architecture=aarch64; asset_suffix=".${architecture}.rpm" ;;
+      x86_64:pacman) architecture=x86_64; asset_suffix="-${architecture}.pkg.tar.zst" ;;
+      aarch64:pacman) architecture=aarch64; asset_suffix="-${architecture}.pkg.tar.zst" ;;
+      *)
+        loginfo "RustDesk não tem pacote upstream automatizado para $OP_SYSTEM/$(uname -m); pulando."
+        return 0
+        ;;
+    esac
+
+    case "$manager" in
+      apt) package_suffix=.deb; package_label="Install RustDesk DEB" ;;
+      dnf) package_suffix=.rpm; package_label="Install RustDesk RPM" ;;
+      pacman) package_suffix=.pkg.tar.zst; package_label="Install RustDesk Arch package" ;;
+    esac
+
+    # Resolve the current stable package from the official GitHub release API.
+    # shellcheck disable=SC2016 # The child Bash resolves the release asset.
+    run_install_job "$package_label" bash -c '
+      set -Eeuo pipefail
+      work_dir=$(mktemp -d /tmp/rustdesk-install.XXXXXX)
+      chmod 755 "$work_dir"
+      trap '\''rm -rf "$work_dir"'\'' EXIT
+      asset_suffix=$1
+      package_suffix=$2
+      asset_url=$(curl -fsSL https://api.github.com/repos/rustdesk/rustdesk/releases/latest |
+        python3 -c "import json,sys; d=json.load(sys.stdin); s=sys.argv[1]; print(next((a[\"browser_download_url\"] for a in d[\"assets\"] if a[\"name\"].endswith(s)), \"\"))" "$asset_suffix")
+      [[ -n "$asset_url" ]] || { printf "No RustDesk %s release asset found.\\n" "$asset_suffix" >&2; exit 1; }
+      package_file="$work_dir/rustdesk$package_suffix"
+      curl -fL "$asset_url" -o "$package_file"
+      chmod 644 "$package_file"
+      case "$package_suffix" in
+        .deb) sudo apt-get install -y "$package_file" ;;
+        .rpm) sudo dnf install -y "$package_file" ;;
+        .pkg.tar.zst) sudo pacman -U --needed "$package_file" ;;
+      esac
+    ' dotfiles-rustdesk "$asset_suffix" "$package_suffix"
+  fi
+
+  if command -v systemctl >/dev/null 2>&1 &&
+    systemctl list-unit-files rustdesk.service --no-legend 2>/dev/null | grep -q rustdesk.service; then
+    run_install_job "Enable RustDesk service" sudo systemctl enable --now rustdesk.service
+  fi
+}
+
+install_rustdesk
+
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]]; then
   install_latest_github_deb linuxtoys LinuxToys psygreg/linuxtoys
@@ -1119,19 +1226,20 @@ if command -v flatpak >/dev/null 2>&1; then
   add_install_path "$HOME/.local/share/flatpak/exports/bin"
 fi
 
-# Provide a searchable show/hide launcher so the virtual keyboard can be
-# opened or closed with the mouse when a physical key is unavailable.
+# Keep both virtual keyboards discoverable in the application menu.
 if command -v onboard >/dev/null 2>&1; then
   applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   mkdir -p "$applications_dir"
-  old_wvkbd_entry="$applications_dir/wvkbd.desktop"
-  if [[ -L "$old_wvkbd_entry" &&
-    "$(readlink "$old_wvkbd_entry")" == "$REPO_DIR/applications/wvkbd.desktop" ]]; then
-    rm -f -- "$old_wvkbd_entry"
-  fi
   backup_and_link \
     "$REPO_DIR/applications/onboard-toggle.desktop" \
     "$applications_dir/onboard-toggle.desktop"
+fi
+if command -v wvkbd-mobintl >/dev/null 2>&1; then
+  applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  mkdir -p "$applications_dir"
+  backup_and_link \
+    "$REPO_DIR/applications/wvkbd.desktop" \
+    "$applications_dir/wvkbd.desktop"
 fi
 
 # Final verification.

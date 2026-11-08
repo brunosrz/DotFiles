@@ -83,6 +83,11 @@ apt native tk-dev
 fedora native tk-devel
 apt,fedora,arch native vlc
 apt native onboard
+apt native wvkbd
+apt native openssh-server
+fedora native openssh-server
+arch native openssh
+arch native tailscale
 apt native xdg-utils
 apt,fedora,arch native tree
 apt,fedora,arch native unzip

@@ -14,6 +14,13 @@ instalado pelo `.deb` oficial em sistemas APT x64. Zen Browser fica para
 instalação manual. Mission Center e CopyQ são instalados pelo Flathub; VLC é
 instalado pelo gerenciador nativo de pacotes. Gear Lever, Podman Desktop,
 Warehouse, Flatseal, Obsidian e Dolphin também são instalados pelo Flathub.
+RustDesk é instalado pelo pacote oficial mais recente e seu serviço fica
+habilitado para iniciar com o sistema. Tailscale é instalado pelo instalador
+oficial e o servidor OpenSSH fica habilitado para conexões privadas. O
+instalador não autentica o computador na sua conta Tailscale nem define senha
+do RustDesk: execute `sudo tailscale up` e configure uma senha permanente no
+RustDesk após a instalação. No Android, use Tailscale junto do ConnectBot para
+SSH; no iOS, use Tailscale junto do Termius.
 LinuxToys e WinBoat usam o `.deb` mais recente publicado por seus projetos em
 sistemas APT x64. WinBoat requer virtualização KVM habilitada; o instalador
 inclui Podman, Podman Compose e FreeRDP 3. Ghostty é instalado pelo pacote
@@ -43,7 +50,9 @@ Antes de executar qualquer coisa, abra `install.sh` e confira o que ele faz. O
 script instala pacotes e configura o shell, Git, GitHub CLI (`gh`), Ghostty,
 tmux, GitDesktop, Dolphin, Mission Center, CopyQ, Gear Lever, Podman Desktop,
 Warehouse, Flatseal, Obsidian, VLC, teclado virtual Onboard, LinuxToys, WinBoat e
-OmniRoute.
+OmniRoute, RustDesk, Tailscale e OpenSSH. No Pop!_OS/Ubuntu também instala
+Onboard e wvkbd como teclados virtuais. O wvkbd é voltado a sessões Wayland
+baseadas em wlroots; Onboard continua disponível como alternativa.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos
 globais podem depender do ambiente gráfico. O VS Code não é instalado pelo
 dotfiles; suas extensões aparecem como recomendações em
@@ -54,6 +63,10 @@ No Pop!_OS/Ubuntu, Onboard aparece no menu como “Teclado Virtual”; o mesmo
 atalho mostra ou oculta o teclado. Ele acompanha o layout ativo do sistema; para
 ABNT2, selecione “Português (Brasil)” nas configurações de teclado do COSMIC.
 No COSMIC, o compositor pode limitar o redimensionamento da janela do Onboard.
+O serviço do RustDesk fica disponível antes do login, mas controlar a tela de
+login exige suporte X11; o acesso à tela de login via Wayland não é suportado
+pelo RustDesk atualmente. O instalador não troca o display manager nem a sessão
+gráfica automaticamente.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script
 `scripts/synchosts`. Os destinos existentes são movidos para uma pasta com data
 e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
