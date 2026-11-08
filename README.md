@@ -57,6 +57,10 @@ Se for iniciado de outro local, copia o repositório para esse caminho e usa a
 cópia da home para criar os links e configurar o shell. Se `~/dotfiles` já
 existir, ele preserva a pasta em `~/.dotfiles-backups/` antes de substituí-la.
 Arquivos `.venv` e `.env*` não são copiados.
+Depois de instalar o GitHub CLI, o instalador procura `GH_TOKEN` ou
+`GITHUB_TOKEN` no `.env` do checkout de origem e tenta autenticar com `gh auth
+login`. Ele não mostra o token; falhas de autenticação não interrompem a
+instalação.
 
 Para um **clone novo**, execute:
 

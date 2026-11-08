@@ -752,6 +752,87 @@ install_post_python_packages() {
 
 install_post_python_packages gh
 
+# Authenticate GitHub CLI from the source checkout's .env without sourcing the
+# file or exposing its token in logs. The environment file is intentionally not
+# copied to ~/dotfiles, so prefer the checkout this installer was launched from.
+authenticate_gh_from_dotenv() {
+  local dotenv_file token_key
+
+  if ! command -v gh >/dev/null 2>&1; then
+    loginfo "gh indisponível; pulando autenticação pelo .env."
+    return 0
+  fi
+
+  if [[ -f "$SOURCE_REPO_DIR/.env" ]]; then
+    dotenv_file="$SOURCE_REPO_DIR/.env"
+  elif [[ -f "$REPO_DIR/.env" ]]; then
+    dotenv_file="$REPO_DIR/.env"
+  else
+    loginfo "Arquivo .env não encontrado; pulando autenticação do gh."
+    return 0
+  fi
+
+  token_key=$(awk '
+    function trim(value) {
+      sub(/^[[:space:]]+/, "", value)
+      sub(/[[:space:]]+$/, "", value)
+      return value
+    }
+    {
+      line=$0
+      sub(/^[[:space:]]+/, "", line)
+      if (line == "" || line ~ /^#/) next
+      sub(/^export[[:space:]]+/, "", line)
+      separator=index(line, "=")
+      if (!separator) next
+      name=trim(substr(line, 1, separator-1))
+      if (name == "GH_TOKEN" || name == "GITHUB_TOKEN") {
+        print name
+        exit
+      }
+    }
+  ' "$dotenv_file")
+
+  if [[ -z "$token_key" ]]; then
+    loginfo ".env não contém a chave GH_TOKEN ou GITHUB_TOKEN; pulando login."
+    return 0
+  fi
+
+  loginfo "Tentando autenticar o gh usando a chave $token_key do .env..."
+  if awk -v wanted="$token_key" '
+    function trim(value) {
+      sub(/^[[:space:]]+/, "", value)
+      sub(/[[:space:]]+$/, "", value)
+      return value
+    }
+    {
+      line=$0
+      sub(/^[[:space:]]+/, "", line)
+      sub(/^export[[:space:]]+/, "", line)
+      separator=index(line, "=")
+      if (!separator) next
+      name=trim(substr(line, 1, separator-1))
+      if (name != wanted) next
+      value=trim(substr(line, separator+1))
+      if (length(value) >= 2 &&
+          ((substr(value, 1, 1) == "\"" && substr(value, length(value), 1) == "\"") ||
+           (substr(value, 1, 1) == "\047" && substr(value, length(value), 1) == "\047"))) {
+        value=substr(value, 2, length(value)-2)
+      } else {
+        sub(/[[:space:]]+#.*/, "", value)
+      }
+      print value
+      exit
+    }
+  ' "$dotenv_file" | gh auth login --hostname github.com --with-token >/dev/null 2>&1; then
+    logsuccess "gh autenticado com a chave $token_key do .env."
+  else
+    loginfo "Autenticação do gh pelo .env falhou; continuando a instalação."
+  fi
+}
+
+authenticate_gh_from_dotenv
+
 # GitDesktop's official Linux .deb registers a native desktop application.
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]] &&
