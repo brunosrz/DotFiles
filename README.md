@@ -22,6 +22,9 @@ instalador não autentica o computador na sua conta Tailscale nem define senha
 do RustDesk: execute `sudo tailscale up` e configure uma senha permanente no
 RustDesk após a instalação. No Android, use Tailscale junto do ConnectBot para
 SSH; no iOS, use Tailscale junto do Termius.
+Para preparar SSH com uma chave do celular, execute
+`bash ~/dotfiles/scripts/setup-ssh-tailscale`; o assistente instala o que faltar,
+habilita os serviços e adiciona a chave pública em `~/.ssh/authorized_keys`.
 LinuxToys e WinBoat usam o `.deb` mais recente publicado por seus projetos em
 sistemas APT x64. WinBoat requer virtualização KVM habilitada; o instalador
 inclui Podman, Podman Compose e FreeRDP 3. Ghostty é instalado pelo pacote
