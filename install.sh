@@ -463,6 +463,8 @@ install_apt_platform_packages() {
     python3-venv
     python3-pip
     flatpak
+    shared-mime-info
+    desktop-file-utils
     bluez
     blueman
     locales
@@ -1332,7 +1334,9 @@ done
 # Prefer the requested desktop applications for the current user. Keep these
 # associations late so applications installed by this run are discoverable.
 configure_default_desktop_apps() {
-  local code_desktop="" vlc_desktop="" app_dir desktop_file desktop_id mime_type
+  local code_desktop="" vlc_desktop="" figcraft_desktop="" figcraft_desktop_file=""
+  local app_dir desktop_file desktop_id mime_type user_applications_dir user_desktop_file
+  local temp_desktop_file backup_target
   local mime_data_dir mime_package_dir
   local temp_file extension
   local -a code_extensions=(
@@ -1352,12 +1356,20 @@ configure_default_desktop_apps() {
     /usr/share/applications
     /var/lib/flatpak/exports/share/applications
   )
+  local -a figcraft_application_dirs=(
+    /usr/share/applications
+    /usr/local/share/applications
+    /var/lib/flatpak/exports/share/applications
+    "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
+    "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  )
   local -a code_candidates=(
     com.microsoft.VSCode.desktop
     code.desktop
     com.visualstudio.code.desktop
   )
   local -a vlc_candidates=(vlc.desktop org.videolan.VLC.desktop)
+  local -a figcraft_candidates=(ai.storyteller.figcraft.desktop)
 
   if ! command -v xdg-mime >/dev/null 2>&1; then
     loginfo "xdg-mime indisponível; pulando aplicativos padrão."
@@ -1371,8 +1383,8 @@ configure_default_desktop_apps() {
   mime_package_dir="$mime_data_dir/packages"
   mkdir -p "$mime_package_dir"
   backup_and_link \
-    "$REPO_DIR/desktop/mime/packages/dotfiles-source-code.xml" \
-    "$mime_package_dir/dotfiles-source-code.xml"
+    "$REPO_DIR/desktop/mime/packages/dotfiles-file-formats.xml" \
+    "$mime_package_dir/dotfiles-file-formats.xml"
   if command -v update-mime-database >/dev/null 2>&1; then
     if ! update-mime-database "$mime_data_dir"; then
       loginfo "Não foi possível atualizar o banco MIME do usuário."
@@ -1394,6 +1406,17 @@ configure_default_desktop_apps() {
       desktop_file="$app_dir/$desktop_id"
       if [[ -f "$desktop_file" ]]; then
         vlc_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
+
+  for desktop_id in "${figcraft_candidates[@]}"; do
+    for app_dir in "${figcraft_application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        figcraft_desktop=$desktop_id
+        figcraft_desktop_file=$desktop_file
         break 2
       fi
     done
@@ -1441,6 +1464,36 @@ configure_default_desktop_apps() {
     logsuccess "VLC será o padrão para imagens, áudio e vídeo."
   else
     loginfo "VLC não encontrado; mantendo o padrão atual para mídia."
+  fi
+
+  if [[ -n "$figcraft_desktop" ]] && command -v desktop-file-edit >/dev/null 2>&1; then
+    user_applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    user_desktop_file="$user_applications_dir/$figcraft_desktop"
+    mkdir -p "$user_applications_dir"
+    temp_desktop_file=$(mktemp --suffix=.desktop \
+      "$user_applications_dir/.figcraft-desktop.XXXXXX")
+    cp -- "$figcraft_desktop_file" "$temp_desktop_file"
+    desktop-file-edit \
+      --add-mime-type=application/x-figma \
+      --set-key=X-Dotfiles-FigCraft-Mime --set-value=true \
+      "$temp_desktop_file"
+
+    if [[ ( -e "$user_desktop_file" || -L "$user_desktop_file" ) ]] &&
+      ! grep -Fqx 'X-Dotfiles-FigCraft-Mime=true' "$user_desktop_file"; then
+      backup_target="$BACKUP_DIR/local-applications/$figcraft_desktop"
+      mkdir -p "$(dirname "$backup_target")"
+      mv -- "$user_desktop_file" "$backup_target"
+      loginfo "Backup criado: $backup_target"
+    fi
+
+    mv -f -- "$temp_desktop_file" "$user_desktop_file"
+    if command -v update-desktop-database >/dev/null 2>&1; then
+      update-desktop-database "$user_applications_dir" >/dev/null 2>&1 || true
+    fi
+    xdg-mime default "$figcraft_desktop" application/x-figma >/dev/null 2>&1 || true
+    logsuccess "Arquivos .fig do Figma associados ao FigCraft."
+  else
+    loginfo "FigCraft não encontrado; mantendo o padrão atual para .fig."
   fi
 }
 

@@ -10,4 +10,13 @@
     <glob pattern="*.ts" weight="50" />
     <glob pattern="*.mts" weight="50" />
   </mime-type>
+  <mime-type type="application/x-figma">
+    <comment>Figma design document</comment>
+    <sub-class-of type="application/zip" />
+    <!-- Figma .fig files are ZIP containers; XFig text drawings use #FIG. -->
+    <glob pattern="*.fig" weight="50" />
+    <magic priority="80">
+      <match type="string" value="PK\003\004" offset="0" />
+    </magic>
+  </mime-type>
 </mime-info>
