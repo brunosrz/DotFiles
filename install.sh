@@ -281,7 +281,7 @@ if [[ "$OP_SYSTEM" != lfs ]]; then
   required_commands+=(vlc)
 fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
-  required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3)
+  required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3 protoc)
 fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   "$(install_package_manager "$OP_SYSTEM")" == dnf ||
@@ -462,6 +462,7 @@ install_apt_platform_packages() {
     python3
     python3-venv
     python3-pip
+    protobuf-compiler
     flatpak
     shared-mime-info
     desktop-file-utils
