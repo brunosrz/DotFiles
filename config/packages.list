@@ -114,6 +114,7 @@ alpine native curl
 alpine native fastfetch
 alpine native flatpak
 alpine native fd
+alpine native ffmpeg
 alpine native font-meslo-nerd
 alpine native fzf
 alpine native git

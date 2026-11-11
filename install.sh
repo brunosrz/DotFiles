@@ -275,13 +275,13 @@ esac
 # Build the inventory once, before package installation, and reuse it during
 # final verification. This makes the initial report match the actual toolchain.
 required_commands=(
-  git gh zsh tmux python3 fastfetch fd fzf bat shellcheck
+  git gh zsh tmux python3 fastfetch fd fzf bat shellcheck ffmpeg
 )
 if [[ "$OP_SYSTEM" != lfs ]]; then
   required_commands+=(vlc)
 fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
-  required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3 protoc)
+  required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3 protoc rsvg-convert)
 fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   "$(install_package_manager "$OP_SYSTEM")" == dnf ||
@@ -463,6 +463,8 @@ install_apt_platform_packages() {
     python3-venv
     python3-pip
     protobuf-compiler
+    ffmpeg
+    librsvg2-bin
     flatpak
     shared-mime-info
     desktop-file-utils
