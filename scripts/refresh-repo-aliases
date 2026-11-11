@@ -54,6 +54,20 @@ escape_double_quoted() {
   printf '%s' "$value"
 }
 
+append_root_alias() {
+  local alias_name=$1 relative_path=$2 escaped_path alias_body alias_line
+
+  if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
+    printf 'Nome de alias duplicado: %s\n' "$alias_name" >&2
+    return 1
+  fi
+  used_aliases[$alias_name]=1
+  escaped_path=$(escape_double_quoted "$relative_path")
+  alias_body="__goto_external_repo \"$escaped_path\""
+  printf -v alias_line 'alias %s=%q' "$alias_name" "$alias_body"
+  printf '%s\n' "$alias_line" >> "$block_file"
+}
+
 append_aliases() {
   local collection=$1 alias_suffix=${2:-} directory name alias_name normalized_name relative_path escaped_path alias_body alias_line
 
@@ -83,6 +97,8 @@ append_aliases() {
 }
 
 declare -A used_aliases=()
+append_root_alias to_vectora_repos vectora-repos
+append_root_alias to_worktrees worktrees
 append_aliases vectora-repos
 append_aliases dev
 append_aliases worktrees _worktree
@@ -107,5 +123,5 @@ fi
 cat "$block_file" >> "$new_file"
 mv -- "$new_file" "$ALIASES_FILE"
 
-printf 'Aliases atualizados para %s, %s e %s.\n' \
-  "$drive_mount/vectora-repos" "$drive_mount/dev" "$drive_mount/worktrees"
+printf 'Aliases atualizados para as pastas-raiz %s e %s, seus repositórios e %s.\n' \
+  "$drive_mount/vectora-repos" "$drive_mount/worktrees" "$drive_mount/dev"
