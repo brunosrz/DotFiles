@@ -1,7 +1,8 @@
 # Package catalog: selectors provider package [option]
 # Selectors: platform or package manager from install-platforms.list.
 # apt shares packages between Debian and Ubuntu.
-# Providers: native package managers, Nix profiles and Homebrew.
+# Providers: native package managers, Nix profiles and Homebrew. The Arch
+# workflow installs only explicitly selected AUR apps through Yay.
 # Optional fourth field overrides the executable probe for native packages.
 # No inline comments.
 # Keep shared packages on one row; distro-specific names need separate rows.
@@ -32,6 +33,7 @@ nixos native protobuf protoc
 nixos native nethogs
 nixos native lm_sensors sensors-detect
 nixos native librsvg rsvg-convert
+nixos native unzip
 nixos native rustdesk
 nixos native appimage-run
 arch native zsh
@@ -46,6 +48,33 @@ arch native freerdp xfreerdp3
 arch native protobuf protoc
 arch native librsvg rsvg-convert
 arch native fuse2
+arch native ghostty
+# Arch workstation base for the chosen Niri + Noctalia session.
+arch native niri
+arch native noctalia
+arch native noctalia-greeter noctalia-greeter-session
+arch native greetd
+arch native xwayland-satellite
+arch native xdg-desktop-portal
+arch native xdg-desktop-portal-gtk
+arch native xdg-desktop-portal-gnome
+arch native gnome-keyring
+arch native networkmanager nmcli
+arch native nm-connection-editor
+arch native pipewire
+arch native pipewire-pulse
+arch native wireplumber wpctl
+arch native pavucontrol
+arch native upower upower
+arch native power-profiles-daemon powerprofilesctl
+arch native brightnessctl
+arch native wl-clipboard wl-copy
+arch native polkit
+arch native mesa
+arch native vulkan-intel
+arch native intel-media-driver
+arch native qt6-wayland
+arch native github-cli gh
 apt,fedora,arch native aria2
 apt,fedora native autoconf
 apt,fedora native automake

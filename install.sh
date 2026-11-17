@@ -226,6 +226,171 @@ backup_and_link() {
   ln -s "$source" "$target"
 }
 
+
+configure_default_desktop_apps() {
+  local code_desktop="" vlc_desktop="" figcraft_desktop="" figcraft_desktop_file=""
+  local app_dir desktop_file desktop_id mime_type user_applications_dir user_desktop_file
+  local temp_desktop_file backup_target
+  local mime_data_dir mime_package_dir
+  local temp_file extension
+  local -a code_extensions=(
+    txt text md mdx rst adoc org csv tsv log conf cfg ini env webmanifest
+    py pyw pyi pyx pxd pxi js jsx mjs cjs cts tsx json json5 jsonc map ipynb
+    yaml yml toml xml xsd xsl xslt html htm css scss sass less styl sh bash zsh fish
+    ps1 psm1 bat cmd go rs c h cc cpp cxx hpp hxx hh swift m mm java kt kts
+    scala sc sql graphql graphqls gql proto svelte vue astro php phtml rb rake gemspec
+    pl pm lua r R jl ex exs heex eex erl hrl hs lhs clj cljs cljc edn fs fsx
+    vb cs csx dart nim zig nix tf tfvars hcl make cmake gradle properties lock
+    dockerfile containerfile diff patch tex typ typst vim elisp lisp scm
+  )
+  local -a application_dirs=(
+    "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
+    /usr/local/share/applications
+    /usr/share/applications
+    /var/lib/flatpak/exports/share/applications
+  )
+  local -a figcraft_application_dirs=(
+    /usr/share/applications
+    /usr/local/share/applications
+    /var/lib/flatpak/exports/share/applications
+    "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
+    "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  )
+  local -a code_candidates=(
+    com.microsoft.VSCode.desktop
+    code.desktop
+    com.visualstudio.code.desktop
+  )
+  local -a vlc_candidates=(vlc.desktop org.videolan.VLC.desktop)
+  local -a figcraft_candidates=(ai.storyteller.figcraft.desktop)
+
+  if ! command -v xdg-mime >/dev/null 2>&1; then
+    loginfo "xdg-mime indisponível; pulando aplicativos padrão."
+    return 0
+  fi
+
+  # .ts and .mts are shared by TypeScript source and MPEG transport video.
+  # Register equal-weight text globs so MIME sniffing can distinguish source
+  # text from real transport streams instead of treating every .mts as video.
+  mime_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/mime"
+  mime_package_dir="$mime_data_dir/packages"
+  mkdir -p "$mime_package_dir"
+  backup_and_link \
+    "$REPO_DIR/desktop/mime/packages/dotfiles-file-formats.xml" \
+    "$mime_package_dir/dotfiles-file-formats.xml"
+  if command -v update-mime-database >/dev/null 2>&1; then
+    if ! update-mime-database "$mime_data_dir"; then
+      loginfo "Não foi possível atualizar o banco MIME do usuário."
+    fi
+  fi
+
+  for desktop_id in "${code_candidates[@]}"; do
+    for app_dir in "${application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        code_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
+
+  for desktop_id in "${vlc_candidates[@]}"; do
+    for app_dir in "${application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        vlc_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
+
+  for desktop_id in "${figcraft_candidates[@]}"; do
+    for app_dir in "${figcraft_application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        figcraft_desktop=$desktop_id
+        figcraft_desktop_file=$desktop_file
+        break 2
+      fi
+    done
+  done
+
+  if [[ -n "$code_desktop" ]]; then
+    loginfo "Definindo VS Code como padrão para formatos de texto e código..."
+    xdg-mime default "$code_desktop" text/x-dotfiles-source-code >/dev/null 2>&1 || true
+    if [[ -r /usr/share/mime/types ]]; then
+      while IFS= read -r mime_type; do
+        [[ "$mime_type" == text/* ]] || continue
+        xdg-mime default "$code_desktop" "$mime_type" >/dev/null 2>&1 || true
+      done < /usr/share/mime/types
+    fi
+
+    # Resolve extensions too: several source formats are registered as
+    # application/* or have MIME names that vary between distro releases.
+    for extension in "${code_extensions[@]}"; do
+      temp_file=$(mktemp --suffix=".$extension") || continue
+      mime_type=$(xdg-mime query filetype "$temp_file" 2>/dev/null || true)
+      rm -f -- "$temp_file"
+      if [[ -n "$mime_type" ]]; then
+        case "$mime_type" in
+          image/*|audio/*|video/*) continue ;;
+        esac
+        xdg-mime default "$code_desktop" "$mime_type" >/dev/null 2>&1 || true
+      fi
+    done
+    logsuccess "VS Code será o padrão para texto e código."
+  else
+    loginfo "VS Code não encontrado; mantendo o padrão atual para texto e código."
+  fi
+
+  if [[ -n "$vlc_desktop" ]]; then
+    loginfo "Definindo VLC como padrão para imagens, áudio e vídeo..."
+    if [[ -r /usr/share/mime/types ]]; then
+      while IFS= read -r mime_type; do
+        case "$mime_type" in
+          image/*|audio/*|video/*)
+            xdg-mime default "$vlc_desktop" "$mime_type" >/dev/null 2>&1 || true
+            ;;
+        esac
+      done < /usr/share/mime/types
+    fi
+    logsuccess "VLC será o padrão para imagens, áudio e vídeo."
+  else
+    loginfo "VLC não encontrado; mantendo o padrão atual para mídia."
+  fi
+
+  if [[ -n "$figcraft_desktop" ]] && command -v desktop-file-edit >/dev/null 2>&1; then
+    user_applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    user_desktop_file="$user_applications_dir/$figcraft_desktop"
+    mkdir -p "$user_applications_dir"
+    temp_desktop_file=$(mktemp --suffix=.desktop \
+      "$user_applications_dir/.figcraft-desktop.XXXXXX")
+    cp -- "$figcraft_desktop_file" "$temp_desktop_file"
+    desktop-file-edit \
+      --add-mime-type=application/x-figma \
+      --set-key=X-Dotfiles-FigCraft-Mime --set-value=true \
+      "$temp_desktop_file"
+
+    if [[ ( -e "$user_desktop_file" || -L "$user_desktop_file" ) ]] &&
+      ! grep -Fqx 'X-Dotfiles-FigCraft-Mime=true' "$user_desktop_file"; then
+      backup_target="$BACKUP_DIR/local-applications/$figcraft_desktop"
+      mkdir -p "$(dirname "$backup_target")"
+      mv -- "$user_desktop_file" "$backup_target"
+      loginfo "Backup criado: $backup_target"
+    fi
+
+    mv -f -- "$temp_desktop_file" "$user_desktop_file"
+    if command -v update-desktop-database >/dev/null 2>&1; then
+      update-desktop-database "$user_applications_dir" >/dev/null 2>&1 || true
+    fi
+    xdg-mime default "$figcraft_desktop" application/x-figma >/dev/null 2>&1 || true
+    logsuccess "Arquivos .fig do Figma associados ao FigCraft."
+  else
+    loginfo "FigCraft não encontrado; mantendo o padrão atual para .fig."
+  fi
+}
+
 confirm_installation() {
   if [[ "${OM_INSTALL_ASSUME_YES:-0}" == "1" ]]; then
     return 0
@@ -283,7 +448,7 @@ fi
 # Build the inventory once, before package installation, and reuse it during
 # final verification. This makes the initial report match the actual toolchain.
 required_commands=(
-  git gh zsh tmux python3 fastfetch fd fzf bat shellcheck ffmpeg
+  git gh zsh tmux python3 fastfetch fd fzf bat shellcheck ffmpeg unzip
 )
 if [[ "$OP_SYSTEM" != lfs ]]; then
   required_commands+=(vlc)
@@ -306,10 +471,16 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   case "$(uname -m)" in
     x86_64|aarch64) required_commands+=(rustdesk) ;;
   esac
-elif [[ "$OP_SYSTEM" == nixos ]]; then
+fi
+if [[ "$OP_SYSTEM" == nixos ]]; then
   required_commands+=(ssh tailscale bluetoothctl blueman-applet rustdesk nethogs sensors-detect podman podman-compose xfreerdp protoc rsvg-convert)
 elif [[ "$OP_SYSTEM" == arch ]]; then
-  required_commands+=(ssh sshd tailscale bluetoothctl blueman-applet nethogs sensors-detect podman podman-compose xfreerdp3 protoc rsvg-convert)
+  required_commands+=(
+    ssh sshd tailscale bluetoothctl blueman-applet nethogs sensors-detect
+    podman podman-compose xfreerdp3 protoc rsvg-convert
+    niri noctalia noctalia-greeter-session nmcli nm-connection-editor wpctl
+    pavucontrol upower brightnessctl wl-copy yay code
+  )
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
   required_commands+=(onboard wvkbd-mobintl)
@@ -340,6 +511,11 @@ preflight_has_command() {
   case "$name" in
     fd) command -v fdfind >/dev/null 2>&1 && return 0 ;;
     bat) command -v batcat >/dev/null 2>&1 && return 0 ;;
+    code)
+      command -v flatpak >/dev/null 2>&1 &&
+        flatpak list --app --columns=application 2>/dev/null |
+        grep -Fxq com.visualstudio.code && return 0
+      ;;
     node|npm)
       local candidate
       for candidate in "$HOME"/.nvm/versions/node/*/bin/"$name"; do
@@ -360,19 +536,224 @@ for required_command in "${required_commands[@]}"; do
 done
 
 flatpak_apps=(
-  io.missioncenter.MissionCenter
-  com.github.hluk.copyq
   it.mijorus.gearlever
   io.podman_desktop.PodmanDesktop
   io.github.flattool.Warehouse
   com.github.tchx84.Flatseal
   md.obsidian.Obsidian
-  org.kde.dolphin
 )
+priority_flatpak_apps=()
+priority_aur_packages=()
 
 flatpak_app_is_installed() {
   command -v flatpak >/dev/null 2>&1 &&
     flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$1"
+}
+
+install_priority_flatpaks() {
+  local flatpak_app
+  (( ${#priority_flatpak_apps[@]} )) || return 0
+
+  if ! command -v flatpak >/dev/null 2>&1; then
+    loginfo "Flatpak indisponível; editor prioritário ficará pendente."
+    return 0
+  fi
+
+  run_install_job "Configure Flathub for priority apps" \
+    flatpak remote-add --user --if-not-exists flathub \
+    https://flathub.org/repo/flathub.flatpakrepo
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Configuração inicial do Flathub pulada; aplicativos restantes continuam."
+    return 0
+  fi
+
+  for flatpak_app in "${priority_flatpak_apps[@]}"; do
+    # Arch prefers the AUR build of VS Code when it was installed successfully.
+    if [[ "$flatpak_app" == com.visualstudio.code ]] &&
+      command -v code >/dev/null 2>&1; then
+      logsuccess "VS Code nativo já disponível; pulando o Flatpak."
+    elif flatpak_app_is_installed "$flatpak_app"; then
+      logsuccess "$flatpak_app já instalado; pulando."
+    else
+      run_install_job "Install priority Flatpak $flatpak_app" \
+        flatpak install --user --noninteractive --assumeyes \
+        flathub "$flatpak_app"
+    fi
+  done
+  add_install_path "$HOME/.local/share/flatpak/exports/bin"
+}
+
+install_arch_aur_helper() {
+  local build_root build_dir status
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+
+  if command -v yay >/dev/null 2>&1; then
+    logsuccess "Yay já instalado; pulando."
+    return 0
+  fi
+  if ! command -v makepkg >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
+    loginfo "makepkg ou Git indisponível; pulando a instalação do Yay/AUR."
+    return 0
+  fi
+
+  build_root="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/aur-bootstrap"
+  mkdir -p "$build_root"
+  build_dir=$(mktemp -d "$build_root/yay.XXXXXX")
+  if run_install_job "Clone Yay build files from AUR" \
+    git clone --depth=1 https://aur.archlinux.org/yay.git "$build_dir/yay"; then
+    status=0
+  else
+    status=$?
+    rm -rf -- "$build_dir"
+    return "$status"
+  fi
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    rm -rf -- "$build_dir"
+    loginfo "Instalação do Yay pulada; pacotes AUR também serão pulados."
+    return 0
+  fi
+
+  loginfo "Construindo Yay como usuário normal (makepkg nunca roda como root)..."
+  if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
+    # shellcheck disable=SC2016 # $1 is expanded by the child Bash.
+    if run_install_job "Build and install Yay" \
+      bash -c 'cd -- "$1" && makepkg --syncdeps --install --needed --noconfirm' \
+      dotfiles-yay "$build_dir/yay"; then
+      status=0
+    else
+      status=$?
+    fi
+  else
+    # shellcheck disable=SC2016 # $1 is expanded by the child Bash.
+    if run_install_job "Build and install Yay" \
+      bash -c 'cd -- "$1" && makepkg --syncdeps --install --needed' \
+      dotfiles-yay "$build_dir/yay"; then
+      status=0
+    else
+      status=$?
+    fi
+  fi
+  rm -rf -- "$build_dir"
+  (( status == 0 )) || return "$status"
+
+  if command -v yay >/dev/null 2>&1; then
+    logsuccess "Yay instalado e disponível no PATH."
+  elif (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Instalação do Yay pulada; pacotes AUR também serão pulados."
+  else
+    logerror "Yay terminou sem disponibilizar o comando yay."
+    return 1
+  fi
+}
+
+install_priority_arch_aur_packages() {
+  local aur_package
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+  (( ${#priority_aur_packages[@]} )) || return 0
+
+  if ! command -v yay >/dev/null 2>&1; then
+    loginfo "Yay indisponível; o Flatpak prioritário será usado como alternativa."
+    return 0
+  fi
+
+  for aur_package in "${priority_aur_packages[@]}"; do
+    if command -v code >/dev/null 2>&1 || flatpak_app_is_installed com.visualstudio.code; then
+      logsuccess "Editor já disponível; pulando $aur_package."
+      continue
+    fi
+    if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
+      run_install_job "Install AUR $aur_package with Yay" \
+        yay -S --needed --noconfirm "$aur_package"
+    else
+      run_install_job "Install AUR $aur_package with Yay" \
+        yay -S --needed "$aur_package"
+    fi
+  done
+}
+
+configure_arch_niri_desktop() {
+  local display_manager_enabled=0 display_manager_active=0
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+
+  loginfo "Etapa 1: configurando Niri, Noctalia e serviços do notebook..."
+  backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
+    "$HOME/.config/niri/config.kdl"
+  backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
+    "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
+  backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
+    "$HOME/.config/noctalia/config.toml"
+
+  if systemctl is-active --quiet NetworkManager.service; then
+    logsuccess "NetworkManager já está ativo."
+  elif systemctl is-active --quiet systemd-networkd.service; then
+    loginfo "systemd-networkd já controla a rede; preservando o serviço atual."
+  else
+    run_install_job "Enable NetworkManager for Wi-Fi and Ethernet" \
+      sudo systemctl enable --now NetworkManager.service
+  fi
+
+  if command -v upower >/dev/null 2>&1; then
+    run_install_job "Enable UPower for laptop battery status" \
+      sudo systemctl enable --now upower.service
+  fi
+  if command -v bluetoothctl >/dev/null 2>&1; then
+    run_install_job "Enable Bluetooth for pairing and input devices" \
+      sudo systemctl enable --now bluetooth.service
+  fi
+  if pacman -Q power-profiles-daemon >/dev/null 2>&1 &&
+    ! systemctl is-active --quiet tlp.service; then
+    run_install_job "Enable power profiles for laptop" \
+      sudo systemctl enable --now power-profiles-daemon.service
+  fi
+
+  if systemctl is-enabled --quiet display-manager.service; then
+    display_manager_enabled=1
+  fi
+  if systemctl is-active --quiet display-manager.service; then
+    display_manager_active=1
+  fi
+  if (( display_manager_enabled || display_manager_active )); then
+    loginfo "Display manager existente detectado; preservando a tela de login atual."
+    return 0
+  fi
+
+  if [[ ! -x /usr/bin/noctalia-greeter-session ]]; then
+    loginfo "Noctalia Greeter indisponível; não alterando a tela de login."
+    return 0
+  fi
+  if [[ ! -e /etc/greetd/config.toml ]]; then
+    run_install_job "Install Noctalia Greeter configuration" \
+      sudo install -D -m 0644 "$REPO_DIR/desktop/greetd/config.toml" \
+      /etc/greetd/config.toml
+    if (( LAST_INSTALL_JOB_SKIPPED )); then
+      loginfo "Configuração do greetd pulada; não habilitando uma tela de login sem configuração verificada."
+      return 0
+    fi
+  else
+    if ! grep -Fq '/usr/bin/noctalia-greeter-session' /etc/greetd/config.toml; then
+      loginfo "Configuração do greetd existente preservada; não habilitando o serviço para evitar trocar sua tela de login."
+      return 0
+    fi
+    loginfo "Configuração do greetd existente para Noctalia preservada."
+  fi
+  if [[ ! -e /var/lib/noctalia-greeter/greeter.toml ]] &&
+    getent passwd greeter >/dev/null 2>&1; then
+    run_install_job "Prepare Noctalia Greeter configuration directory" \
+      sudo install -d -o greeter -g greeter -m 0750 \
+      /var/lib/noctalia-greeter
+    if (( LAST_INSTALL_JOB_SKIPPED )); then
+      loginfo "Configuração do layout ABNT2 pulada."
+    else
+      run_install_job "Set ABNT2 layout for Noctalia login screen" \
+        sudo install -o root -g greeter -m 0640 \
+        "$REPO_DIR/desktop/greetd/greeter.toml" \
+        /var/lib/noctalia-greeter/greeter.toml
+    fi
+  else
+    loginfo "Layout da tela de login existente preservado."
+  fi
+  run_install_job "Enable Noctalia Greeter for next boot" \
+    sudo systemctl enable greetd.service
 }
 
 if ! command -v google-chrome-stable >/dev/null 2>&1 &&
@@ -389,11 +770,27 @@ if ! command -v obs >/dev/null 2>&1 &&
   flatpak_apps+=(com.obsproject.Studio)
 fi
 
-# Reuse native installations when present; use Flathub for these desktop apps
-# on systems where the corresponding command is absent.
+# Keep the primary text editor in the first system stage. On Arch, prefer the
+# official VS Code binary packaged in AUR, with Flathub as a fallback.
+for priority_app in io.missioncenter.MissionCenter com.github.hluk.copyq org.kde.dolphin; do
+  if ! flatpak_app_is_installed "$priority_app"; then
+    case "$priority_app" in
+      com.github.hluk.copyq)
+        command -v copyq >/dev/null 2>&1 || priority_flatpak_apps+=("$priority_app")
+        ;;
+      org.kde.dolphin)
+        command -v dolphin >/dev/null 2>&1 || priority_flatpak_apps+=("$priority_app")
+        ;;
+      *) priority_flatpak_apps+=("$priority_app") ;;
+    esac
+  fi
+done
 if ! command -v code >/dev/null 2>&1 &&
   ! flatpak_app_is_installed com.visualstudio.code; then
-  flatpak_apps+=(com.visualstudio.code)
+  priority_flatpak_apps+=(com.visualstudio.code)
+  if [[ "$OP_SYSTEM" == arch ]]; then
+    priority_aur_packages+=(visual-studio-code-bin)
+  fi
 fi
 if ! command -v firefox >/dev/null 2>&1 &&
   ! flatpak_app_is_installed org.mozilla.firefox; then
@@ -426,6 +823,27 @@ for flatpak_app in "${flatpak_apps[@]}"; do
     loginfo "$flatpak_app: pendente (Flatpak)"
   fi
 done
+for flatpak_app in "${priority_flatpak_apps[@]}"; do
+  if flatpak_app_is_installed "$flatpak_app"; then
+    logsuccess "$flatpak_app: já instalado"
+  else
+    loginfo "$flatpak_app: prioritário pendente (Flatpak)"
+  fi
+done
+if [[ "$OP_SYSTEM" == arch ]]; then
+  if command -v yay >/dev/null 2>&1; then
+    logsuccess "yay: já instalado"
+  else
+    loginfo "yay: pendente (AUR)"
+  fi
+  for aur_package in "${priority_aur_packages[@]}"; do
+    if pacman -Q "${aur_package%-bin}" >/dev/null 2>&1 || command -v code >/dev/null 2>&1; then
+      logsuccess "$aur_package: já atendido"
+    else
+      loginfo "$aur_package: prioritário pendente (AUR)"
+    fi
+  done
+fi
 for flatpak_app in "${cosmic_flatpak_apps[@]}"; do
   if command -v flatpak >/dev/null 2>&1 &&
     flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$flatpak_app"; then
@@ -544,6 +962,7 @@ install_apt_platform_packages() {
     openssh-client
     openssh-server
     xdg-utils
+    unzip
     vlc
     lm-sensors
     nethogs
@@ -615,6 +1034,15 @@ case "$OP_SYSTEM" in
     install_platform_packages "$OP_SYSTEM"
     ;;
 esac
+hash -r
+
+# Bring up the core desktop and everyday system utilities before language
+# toolchains. Arch gets Niri/Noctalia, laptop services, Yay and its editor first.
+configure_arch_niri_desktop
+install_arch_aur_helper
+install_priority_arch_aur_packages
+install_priority_flatpaks
+configure_default_desktop_apps
 hash -r
 
 # Install Tailscale from its official package repository where the upstream
@@ -1627,172 +2055,6 @@ for required_link in "${required_links[@]}"; do
     exit 1
   fi
 done
-
-# Prefer the requested desktop applications for the current user. Keep these
-# associations late so applications installed by this run are discoverable.
-configure_default_desktop_apps() {
-  local code_desktop="" vlc_desktop="" figcraft_desktop="" figcraft_desktop_file=""
-  local app_dir desktop_file desktop_id mime_type user_applications_dir user_desktop_file
-  local temp_desktop_file backup_target
-  local mime_data_dir mime_package_dir
-  local temp_file extension
-  local -a code_extensions=(
-    txt text md mdx rst adoc org csv tsv log conf cfg ini env webmanifest
-    py pyw pyi pyx pxd pxi js jsx mjs cjs cts tsx json json5 jsonc map ipynb
-    yaml yml toml xml xsd xsl xslt html htm css scss sass less styl sh bash zsh fish
-    ps1 psm1 bat cmd go rs c h cc cpp cxx hpp hxx hh swift m mm java kt kts
-    scala sc sql graphql graphqls gql proto svelte vue astro php phtml rb rake gemspec
-    pl pm lua r R jl ex exs heex eex erl hrl hs lhs clj cljs cljc edn fs fsx
-    vb cs csx dart nim zig nix tf tfvars hcl make cmake gradle properties lock
-    dockerfile containerfile diff patch tex typ typst vim elisp lisp scm
-  )
-  local -a application_dirs=(
-    "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
-    /usr/local/share/applications
-    /usr/share/applications
-    /var/lib/flatpak/exports/share/applications
-  )
-  local -a figcraft_application_dirs=(
-    /usr/share/applications
-    /usr/local/share/applications
-    /var/lib/flatpak/exports/share/applications
-    "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
-    "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-  )
-  local -a code_candidates=(
-    com.microsoft.VSCode.desktop
-    code.desktop
-    com.visualstudio.code.desktop
-  )
-  local -a vlc_candidates=(vlc.desktop org.videolan.VLC.desktop)
-  local -a figcraft_candidates=(ai.storyteller.figcraft.desktop)
-
-  if ! command -v xdg-mime >/dev/null 2>&1; then
-    loginfo "xdg-mime indisponível; pulando aplicativos padrão."
-    return 0
-  fi
-
-  # .ts and .mts are shared by TypeScript source and MPEG transport video.
-  # Register equal-weight text globs so MIME sniffing can distinguish source
-  # text from real transport streams instead of treating every .mts as video.
-  mime_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/mime"
-  mime_package_dir="$mime_data_dir/packages"
-  mkdir -p "$mime_package_dir"
-  backup_and_link \
-    "$REPO_DIR/desktop/mime/packages/dotfiles-file-formats.xml" \
-    "$mime_package_dir/dotfiles-file-formats.xml"
-  if command -v update-mime-database >/dev/null 2>&1; then
-    if ! update-mime-database "$mime_data_dir"; then
-      loginfo "Não foi possível atualizar o banco MIME do usuário."
-    fi
-  fi
-
-  for desktop_id in "${code_candidates[@]}"; do
-    for app_dir in "${application_dirs[@]}"; do
-      desktop_file="$app_dir/$desktop_id"
-      if [[ -f "$desktop_file" ]]; then
-        code_desktop=$desktop_id
-        break 2
-      fi
-    done
-  done
-
-  for desktop_id in "${vlc_candidates[@]}"; do
-    for app_dir in "${application_dirs[@]}"; do
-      desktop_file="$app_dir/$desktop_id"
-      if [[ -f "$desktop_file" ]]; then
-        vlc_desktop=$desktop_id
-        break 2
-      fi
-    done
-  done
-
-  for desktop_id in "${figcraft_candidates[@]}"; do
-    for app_dir in "${figcraft_application_dirs[@]}"; do
-      desktop_file="$app_dir/$desktop_id"
-      if [[ -f "$desktop_file" ]]; then
-        figcraft_desktop=$desktop_id
-        figcraft_desktop_file=$desktop_file
-        break 2
-      fi
-    done
-  done
-
-  if [[ -n "$code_desktop" ]]; then
-    loginfo "Definindo VS Code como padrão para formatos de texto e código..."
-    xdg-mime default "$code_desktop" text/x-dotfiles-source-code >/dev/null 2>&1 || true
-    if [[ -r /usr/share/mime/types ]]; then
-      while IFS= read -r mime_type; do
-        [[ "$mime_type" == text/* ]] || continue
-        xdg-mime default "$code_desktop" "$mime_type" >/dev/null 2>&1 || true
-      done < /usr/share/mime/types
-    fi
-
-    # Resolve extensions too: several source formats are registered as
-    # application/* or have MIME names that vary between distro releases.
-    for extension in "${code_extensions[@]}"; do
-      temp_file=$(mktemp --suffix=".$extension") || continue
-      mime_type=$(xdg-mime query filetype "$temp_file" 2>/dev/null || true)
-      rm -f -- "$temp_file"
-      if [[ -n "$mime_type" ]]; then
-        case "$mime_type" in
-          image/*|audio/*|video/*) continue ;;
-        esac
-        xdg-mime default "$code_desktop" "$mime_type" >/dev/null 2>&1 || true
-      fi
-    done
-    logsuccess "VS Code será o padrão para texto e código."
-  else
-    loginfo "VS Code não encontrado; mantendo o padrão atual para texto e código."
-  fi
-
-  if [[ -n "$vlc_desktop" ]]; then
-    loginfo "Definindo VLC como padrão para imagens, áudio e vídeo..."
-    if [[ -r /usr/share/mime/types ]]; then
-      while IFS= read -r mime_type; do
-        case "$mime_type" in
-          image/*|audio/*|video/*)
-            xdg-mime default "$vlc_desktop" "$mime_type" >/dev/null 2>&1 || true
-            ;;
-        esac
-      done < /usr/share/mime/types
-    fi
-    logsuccess "VLC será o padrão para imagens, áudio e vídeo."
-  else
-    loginfo "VLC não encontrado; mantendo o padrão atual para mídia."
-  fi
-
-  if [[ -n "$figcraft_desktop" ]] && command -v desktop-file-edit >/dev/null 2>&1; then
-    user_applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    user_desktop_file="$user_applications_dir/$figcraft_desktop"
-    mkdir -p "$user_applications_dir"
-    temp_desktop_file=$(mktemp --suffix=.desktop \
-      "$user_applications_dir/.figcraft-desktop.XXXXXX")
-    cp -- "$figcraft_desktop_file" "$temp_desktop_file"
-    desktop-file-edit \
-      --add-mime-type=application/x-figma \
-      --set-key=X-Dotfiles-FigCraft-Mime --set-value=true \
-      "$temp_desktop_file"
-
-    if [[ ( -e "$user_desktop_file" || -L "$user_desktop_file" ) ]] &&
-      ! grep -Fqx 'X-Dotfiles-FigCraft-Mime=true' "$user_desktop_file"; then
-      backup_target="$BACKUP_DIR/local-applications/$figcraft_desktop"
-      mkdir -p "$(dirname "$backup_target")"
-      mv -- "$user_desktop_file" "$backup_target"
-      loginfo "Backup criado: $backup_target"
-    fi
-
-    mv -f -- "$temp_desktop_file" "$user_desktop_file"
-    if command -v update-desktop-database >/dev/null 2>&1; then
-      update-desktop-database "$user_applications_dir" >/dev/null 2>&1 || true
-    fi
-    xdg-mime default "$figcraft_desktop" application/x-figma >/dev/null 2>&1 || true
-    logsuccess "Arquivos .fig do Figma associados ao FigCraft."
-  else
-    loginfo "FigCraft não encontrado; mantendo o padrão atual para .fig."
-  fi
-}
 
 configure_default_desktop_apps
 

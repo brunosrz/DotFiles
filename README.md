@@ -10,14 +10,22 @@ Asahi Remix), Arch/Omarchy, NixOS, Alpine e LFS. Ele rejeita sistemas baseados
 em OSTree e distribuições desconhecidas. Em Arch usa pacman sem executar uma
 atualização parcial do sistema. Em NixOS, instala pacotes de usuário com
 `nix profile`; serviços, Flatpak e seleção de shell continuam definidos pela
-configuração declarativa do NixOS. Depois de Node/Bun e da suíte Python, o
-instalador prepara GitHub CLI, GitDesktop, Ghostty, Zsh, tmux e seus arquivos de
-configuração. Git permanece entre os pré-requisitos de bootstrap. GitDesktop é
+configuração declarativa do NixOS. No Arch, a primeira etapa instala e configura
+Niri, Noctalia, portais Wayland, rede, Bluetooth, áudio, bateria, perfis de
+energia e os aplicativos essenciais. Yay é construído pelo usuário normal a
+partir do AUR e usado para instalar o VS Code oficial; se o AUR for pulado ou
+Yay não estiver disponível, o instalador tenta o Flatpak do VS Code. O Noctalia
+Greeter só é habilitado como tela de login quando não existe outro display
+manager ativo ou habilitado; configurações de greetd existentes são preservadas.
+Em todas as distros, Git, VLC, unzip e apps prioritários entram antes das
+toolchains Node e Python. Depois delas, o instalador prepara GitHub CLI,
+GitDesktop, Ghostty, Zsh, tmux e seus arquivos de configuração. Git permanece
+entre os pré-requisitos de bootstrap. GitDesktop é
 instalado pelo `.deb` oficial em sistemas APT x64, pelo RPM oficial no Fedora e
 pelo AppImage oficial em Arch e NixOS. Zen Browser fica para instalação manual.
-Mission Center e CopyQ são instalados pelo Flathub; VLC é
-instalado pelo gerenciador nativo de pacotes. Gear Lever, Podman Desktop,
-Warehouse, Flatseal, Obsidian, Dolphin, Chrome, Minecraft Launcher e OBS também
+Mission Center, CopyQ e Dolphin são instalados pelo Flathub na etapa prioritária;
+VLC é instalado pelo gerenciador nativo de pacotes. Gear Lever, Podman Desktop,
+Warehouse, Flatseal, Obsidian, Chrome, Minecraft Launcher e OBS também
 são instalados pelo Flathub. Se os aplicativos ArtCraft não estiverem
 instalados nativamente, o instalador usa o repositório Flatpak oficial do
 ArtCraft e instala seu launcher.
@@ -84,11 +92,12 @@ OmniRoute, RustDesk, Tailscale e os clientes/servidores OpenSSH. No Pop!_OS/Ubun
 Onboard e wvkbd como teclados virtuais. O wvkbd é voltado a sessões Wayland
 baseadas em wlroots; Onboard continua disponível como alternativa.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos
-globais podem depender do ambiente gráfico. O VS Code é instalado pelo Flathub
-quando não há uma versão nativa; suas extensões aparecem como recomendações em
-`.vscode/extensions.json`. No fim, se o VS Code estiver instalado, ele vira o
-aplicativo padrão para texto e código. O VLC é configurado como padrão para
-imagens, áudio e vídeo.
+globais podem depender do ambiente gráfico. O VS Code é instalado pelo AUR no
+Arch, ou pelo Flathub quando não há uma versão nativa nas outras distros; suas
+extensões aparecem como recomendações em `.vscode/extensions.json`. O instalador
+define o editor como padrão para texto e código e VLC como padrão para imagens,
+áudio e vídeo na etapa prioritária, repetindo as associações no fim para
+reconhecer aplicativos opcionais.
 No Pop!_OS/Ubuntu, Onboard aparece no menu como “Teclado Virtual”; o mesmo
 atalho mostra ou oculta o teclado. Ele acompanha o layout ativo do sistema; para
 ABNT2, selecione “Português (Brasil)” nas configurações de teclado do COSMIC.
