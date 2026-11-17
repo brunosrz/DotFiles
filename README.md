@@ -11,12 +11,14 @@ em OSTree e distribuições desconhecidas. Em Arch usa pacman sem executar uma
 atualização parcial do sistema. Em NixOS, instala pacotes de usuário com
 `nix profile`; serviços, Flatpak e seleção de shell continuam definidos pela
 configuração declarativa do NixOS. No Arch, a primeira etapa instala e configura
-Niri, Noctalia, portais Wayland, rede, Bluetooth, áudio, bateria, perfis de
-energia e os aplicativos essenciais. Yay é construído pelo usuário normal a
-partir do AUR e usado para instalar o VS Code oficial; se o AUR for pulado ou
-Yay não estiver disponível, o instalador tenta o Flatpak do VS Code. O Noctalia
-Greeter só é habilitado como tela de login quando não existe outro display
-manager ativo ou habilitado; configurações de greetd existentes são preservadas.
+Niri, Noctalia Shell e Noctalia Greeter pelos pacotes oficiais do Pacman,
+portais Wayland, rede, Bluetooth, áudio, bateria, perfis de energia e os
+aplicativos essenciais. O instalador configura o Noctalia Greeter como tela de
+login padrão e desativa o display manager anterior para o próximo boot sem
+encerrar a sessão gráfica atual; configurações anteriores de greetd recebem
+backup. Yay é construído pelo usuário normal a partir do AUR e usado para
+instalar o VS Code oficial; se o AUR for pulado ou Yay não estiver disponível,
+o instalador tenta o Flatpak do VS Code.
 Em todas as distros, Git, VLC, unzip e apps prioritários entram antes das
 toolchains Node e Python. Depois delas, o instalador prepara GitHub CLI,
 GitDesktop, Ghostty, Zsh, tmux e seus arquivos de configuração. Git permanece

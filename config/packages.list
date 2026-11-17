@@ -58,6 +58,7 @@ arch native xwayland-satellite
 arch native xdg-desktop-portal
 arch native xdg-desktop-portal-gtk
 arch native xdg-desktop-portal-gnome
+arch native accountsservice
 arch native gnome-keyring
 arch native networkmanager nmcli
 arch native nm-connection-editor

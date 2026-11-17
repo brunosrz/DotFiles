@@ -478,7 +478,8 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
   required_commands+=(
     ssh sshd tailscale bluetoothctl blueman-applet nethogs sensors-detect
     podman podman-compose xfreerdp3 protoc rsvg-convert
-    niri noctalia noctalia-greeter-session nmcli nm-connection-editor wpctl
+    niri noctalia noctalia-greeter-session noctalia-greeter-apply-appearance
+    nmcli nm-connection-editor wpctl
     pavucontrol upower brightnessctl wl-copy yay code
   )
 fi
@@ -672,7 +673,9 @@ install_priority_arch_aur_packages() {
 }
 
 configure_arch_niri_desktop() {
-  local display_manager_enabled=0 display_manager_active=0
+  local display_manager_unit="" greeter_config_existed=0
+  local greetd_config=/etc/greetd/config.toml
+  local greeter_config=/var/lib/noctalia-greeter/greeter.toml
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   loginfo "Etapa 1: configurando Niri, Noctalia e serviços do notebook..."
@@ -706,52 +709,76 @@ configure_arch_niri_desktop() {
       sudo systemctl enable --now power-profiles-daemon.service
   fi
 
-  if systemctl is-enabled --quiet display-manager.service; then
-    display_manager_enabled=1
-  fi
-  if systemctl is-active --quiet display-manager.service; then
-    display_manager_active=1
-  fi
-  if (( display_manager_enabled || display_manager_active )); then
-    loginfo "Display manager existente detectado; preservando a tela de login atual."
-    return 0
-  fi
-
   if [[ ! -x /usr/bin/noctalia-greeter-session ]]; then
     loginfo "Noctalia Greeter indisponível; não alterando a tela de login."
     return 0
   fi
-  if [[ ! -e /etc/greetd/config.toml ]]; then
-    run_install_job "Install Noctalia Greeter configuration" \
+
+  if [[ -e "$greeter_config" ]]; then
+    greeter_config_existed=1
+  fi
+
+  if [[ ! -e "$greetd_config" ]] ||
+    ! grep -Fq '/usr/bin/noctalia-greeter-session -- --session niri' "$greetd_config"; then
+    if [[ -e "$greetd_config" ]]; then
+      mkdir -p "$BACKUP_DIR/system/greetd"
+      run_install_job "Back up the current greetd configuration" \
+        sudo cp -a "$greetd_config" "$BACKUP_DIR/system/greetd/config.toml"
+      if (( LAST_INSTALL_JOB_SKIPPED )); then
+        loginfo "Backup do greetd pulado; mantendo a tela de login atual."
+        return 0
+      fi
+      run_install_job "Set ownership of the greetd backup" \
+        sudo chown "$(id -u):$(id -g)" "$BACKUP_DIR/system/greetd/config.toml"
+      if (( LAST_INSTALL_JOB_SKIPPED )); then
+        loginfo "Ajuste de permissões do backup pulado; mantendo a tela de login atual."
+        return 0
+      fi
+    fi
+    run_install_job "Configure Noctalia Greeter to start Niri" \
       sudo install -D -m 0644 "$REPO_DIR/desktop/greetd/config.toml" \
-      /etc/greetd/config.toml
+      "$greetd_config"
     if (( LAST_INSTALL_JOB_SKIPPED )); then
-      loginfo "Configuração do greetd pulada; não habilitando uma tela de login sem configuração verificada."
+      loginfo "Configuração do greetd pulada; mantendo a tela de login atual."
       return 0
     fi
   else
-    if ! grep -Fq '/usr/bin/noctalia-greeter-session' /etc/greetd/config.toml; then
-      loginfo "Configuração do greetd existente preservada; não habilitando o serviço para evitar trocar sua tela de login."
+    logsuccess "greetd já está configurado para abrir Niri pelo Noctalia Greeter."
+  fi
+
+  if (( ! greeter_config_existed )); then
+    run_install_job "Initialize Noctalia Greeter system state" \
+      sudo noctalia-greeter-apply-appearance --setup-system
+    if (( LAST_INSTALL_JOB_SKIPPED )); then
+      loginfo "Inicialização do Noctalia Greeter pulada; mantendo a tela de login atual."
       return 0
     fi
-    loginfo "Configuração do greetd existente para Noctalia preservada."
-  fi
-  if [[ ! -e /var/lib/noctalia-greeter/greeter.toml ]] &&
-    getent passwd greeter >/dev/null 2>&1; then
-    run_install_job "Prepare Noctalia Greeter configuration directory" \
-      sudo install -d -o greeter -g greeter -m 0750 \
-      /var/lib/noctalia-greeter
-    if (( LAST_INSTALL_JOB_SKIPPED )); then
-      loginfo "Configuração do layout ABNT2 pulada."
-    else
+
+    if getent passwd greeter >/dev/null 2>&1; then
       run_install_job "Set ABNT2 layout for Noctalia login screen" \
         sudo install -o root -g greeter -m 0640 \
-        "$REPO_DIR/desktop/greetd/greeter.toml" \
-        /var/lib/noctalia-greeter/greeter.toml
+        "$REPO_DIR/desktop/greetd/greeter.toml" "$greeter_config"
+      if (( LAST_INSTALL_JOB_SKIPPED )); then
+        loginfo "Configuração ABNT2 do login pulada; o Greeter manterá o layout padrão."
+      fi
     fi
   else
-    loginfo "Layout da tela de login existente preservado."
+    loginfo "Configuração existente do Noctalia Greeter preservada."
   fi
+
+  display_manager_unit=$(systemctl show --property=FragmentPath --value \
+    display-manager.service 2>/dev/null || true)
+  display_manager_unit=${display_manager_unit##*/}
+  if [[ -n "$display_manager_unit" && "$display_manager_unit" != greetd.service ]]; then
+    loginfo "Desativando $display_manager_unit no próximo boot para usar Noctalia Greeter."
+    run_install_job "Disable previous display manager for next boot" \
+      sudo systemctl disable "$display_manager_unit"
+    if (( LAST_INSTALL_JOB_SKIPPED )); then
+      loginfo "Troca do gerenciador de login pulada; greetd não será habilitado."
+      return 0
+    fi
+  fi
+
   run_install_job "Enable Noctalia Greeter for next boot" \
     sudo systemctl enable greetd.service
 }
