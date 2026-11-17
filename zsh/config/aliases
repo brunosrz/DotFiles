@@ -25,6 +25,23 @@ alias brewupdate='brew update ; brew upgrade ; omz update ; brew cleanup'
 alias zs='. ~/.zshenv ; . ~/.zshrc'  # recarregar config rápido
 alias brewcheck='brew leaves | sort'
 
+# Regenerate shortcuts for repositories on the removable SSD and load them in
+# this shell immediately. The standalone generator resolves the mount by UUID,
+# so this works with Arch's /run/media mountpoints as well as Pop!_OS paths.
+refresh_repo_aliases() {
+  if [ ! -r "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/refresh-repo-aliases" ]; then
+    printf 'Gerador de aliases não encontrado: %s\n' \
+      "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/refresh-repo-aliases" >&2
+    return 1
+  fi
+
+  command bash "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/refresh-repo-aliases" || return $?
+  if [ -r "$HOME/.aliases" ]; then
+    # shellcheck disable=SC1091 # The generated aliases file exists at runtime.
+    . "$HOME/.aliases"
+  fi
+}
+
 # Tree ignorando .git, __pycache__, node_modules, .venv, dist, .DS_Store
 alias tre="tree --prune -a -C -I '__pycache__|node_modules|.git|.venv|dist|.DS_Store|*.egg*|.pytest_cache|.ruff_cache'"
 alias j="just"

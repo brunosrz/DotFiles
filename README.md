@@ -116,6 +116,10 @@ gráfica automaticamente.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script
 `scripts/synchosts`. Os destinos existentes são movidos para uma pasta com data
 e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
+Os atalhos `to_*` dos repositórios no SSD são gerados sob demanda, fora do
+`install.sh`: monte o SSD e execute `refresh_repo_aliases` no Zsh. O comando
+atualiza `~/.aliases` pelo UUID do volume e carrega os aliases na sessão atual;
+funciona também com o ponto de montagem do Arch em `/run/media`.
 
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da
