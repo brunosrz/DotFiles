@@ -51,15 +51,20 @@ no computador. O dotfiles instala e habilita BlueZ no Linux; pareie o celular
 com o Pop!_OS nas configurações de Bluetooth e conecte ao PC pelo aplicativo.
 O instalador também inclui o gerenciador Blueman e inicia seu applet na bandeja
 da sessão para parear e administrar dispositivos Bluetooth graficamente.
-LinuxToys e WinBoat usam o `.deb` mais recente publicado por seus projetos em
-sistemas APT x64. WinBoat requer virtualização KVM habilitada; o instalador
-inclui Podman, Podman Compose e FreeRDP 3. Ghostty é instalado pelo pacote
-nativo quando disponível; no Pop!_OS/Ubuntu 24.04 ou 26.04, usa o instalador de
-`.deb` compatível.
+LinuxToys e WinBoat usam os `.deb` mais recentes em sistemas APT x64 e os
+pacotes comunitários AUR em Arch x64. WinBoat requer virtualização KVM
+habilitada; o instalador inclui Podman, Podman Compose e FreeRDP 3. Ghostty é
+instalado pelo pacote nativo quando disponível; no Pop!_OS/Ubuntu 24.04 ou
+26.04, usa o instalador de `.deb` compatível.
 pnpm, Prettier, Claude Code, OmniRoute, Wrangler (Cloudflare Workers) e Vercel
 CLI são instalados globalmente pelo Bun; o CLI do OmniRoute é `omniroute`.
 Claude Desktop (beta) é instalado pelo repositório APT oficial em Pop!_OS e
-Ubuntu x86-64/ARM64, com verificação da chave de assinatura.
+Ubuntu x86-64/ARM64, com verificação da chave de assinatura; em Arch, o
+instalador usa o pacote comunitário AUR que reempacota o build Linux oficial.
+ChatGPT Desktop (que reúne ChatGPT e Codex no Linux) também usa pacote AUR em
+Arch. Vectora é instalado pelo `.pacman` publicado na release oficial do GitHub,
+com verificação do SHA-256 informado pela API da release. Onboard vem do
+repositório oficial do Arch e wvkbd do AUR.
 Depois da suíte Python, o instalador instala a versão estável mais recente do Go
 quando ainda não estiver presente, configura Rust stable pelo rustup com
 rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com
@@ -80,8 +85,8 @@ nativos presentes nesta máquina estão VS Code, Firefox, Claude Desktop,
 GitDesktop, Ghostty, LinuxToys, RustDesk, Vectora, ChatGPT/Codex, ArtCraft
 Launcher e seus apps FigCraft, GridCraft, PDFCraft e WordCraft, LibreOffice,
 VLC e Steam. O instalador automatiza os formatos publicados e compatíveis com
-cada distribuição; os `.deb` proprietários sem pacote compatível ficam
-restritos ao Pop!_OS/Ubuntu ou exigem instalação manual.
+cada distribuição; apps sem build, pacote comunitário ou formato portátil
+compatível continuam manuais.
 
 Até agora, não encontramos grandes problemas. Isso não garante que o instalador
 funcione na sua máquina.

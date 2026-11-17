@@ -480,8 +480,12 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
     podman podman-compose xfreerdp3 protoc rsvg-convert
     niri noctalia noctalia-greeter-session noctalia-greeter-apply-appearance
     nmcli nm-connection-editor wpctl
-    pavucontrol upower brightnessctl wl-copy yay code
+    pavucontrol upower brightnessctl wl-copy yay code onboard wvkbd-mobintl
+    chatgpt claude-desktop vectora
   )
+  if [[ "$(uname -m)" == x86_64 ]]; then
+    required_commands+=(linuxtoys winboat)
+  fi
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
   required_commands+=(onboard wvkbd-mobintl)
@@ -522,6 +526,36 @@ preflight_has_command() {
       for candidate in "$HOME"/.nvm/versions/node/*/bin/"$name"; do
         [[ -x "$candidate" ]] && return 0
       done
+      ;;
+    chatgpt)
+      [[ "$OP_SYSTEM" == arch ]] &&
+        pacman -Q chatgpt-desktop >/dev/null 2>&1 && return 0
+      ;;
+    claude-desktop)
+      [[ "$OP_SYSTEM" == arch ]] &&
+        pacman -Q claude-desktop >/dev/null 2>&1 && return 0
+      ;;
+    linuxtoys)
+      if [[ "$OP_SYSTEM" == arch ]] && {
+        pacman -Q linuxtoys-bin >/dev/null 2>&1 ||
+          pacman -Q linuxtoys >/dev/null 2>&1;
+      }; then
+        return 0
+      fi
+      ;;
+    winboat)
+      if [[ "$OP_SYSTEM" == arch ]] && {
+        pacman -Q winboat-bin >/dev/null 2>&1 ||
+          pacman -Q winboat >/dev/null 2>&1;
+      }; then
+        return 0
+      fi
+      ;;
+    vectora)
+      [[ "$OP_SYSTEM" == arch ]] && pacman -Q vectora >/dev/null 2>&1 && return 0
+      ;;
+    wvkbd-mobintl)
+      [[ "$OP_SYSTEM" == arch ]] && pacman -Q wvkbd >/dev/null 2>&1 && return 0
       ;;
   esac
   return 1
@@ -667,6 +701,52 @@ install_priority_arch_aur_packages() {
         yay -S --needed --noconfirm "$aur_package"
     else
       run_install_job "Install AUR $aur_package with Yay" \
+        yay -S --needed "$aur_package"
+    fi
+  done
+}
+
+install_arch_aur_apps() {
+  local aur_package installed=0
+  local -a aur_packages=(chatgpt-desktop claude-desktop wvkbd)
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+
+  if [[ "$(uname -m)" == x86_64 ]]; then
+    aur_packages+=(linuxtoys-bin winboat-bin)
+  fi
+
+  if ! command -v yay >/dev/null 2>&1; then
+    loginfo "Yay indisponível; pulando os aplicativos AUR não prioritários."
+    return 0
+  fi
+
+  for aur_package in "${aur_packages[@]}"; do
+    installed=0
+    case "$aur_package" in
+      chatgpt-desktop) command -v chatgpt >/dev/null 2>&1 && installed=1 ;;
+      claude-desktop) command -v claude-desktop >/dev/null 2>&1 && installed=1 ;;
+      linuxtoys-bin)
+        command -v linuxtoys >/dev/null 2>&1 && installed=1
+        pacman -Q linuxtoys >/dev/null 2>&1 && installed=1
+        ;;
+      winboat-bin)
+        command -v winboat >/dev/null 2>&1 && installed=1
+        pacman -Q winboat >/dev/null 2>&1 && installed=1
+        ;;
+      wvkbd) command -v wvkbd-mobintl >/dev/null 2>&1 && installed=1 ;;
+    esac
+    pacman -Q "$aur_package" >/dev/null 2>&1 && installed=1
+
+    if (( installed )); then
+      logsuccess "$aur_package já instalado; pulando."
+      continue
+    fi
+
+    if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
+      run_install_job "Install Arch AUR app $aur_package" \
+        yay -S --needed --noconfirm "$aur_package"
+    else
+      run_install_job "Install Arch AUR app $aur_package" \
         yay -S --needed "$aur_package"
     fi
   done
@@ -1600,7 +1680,59 @@ install_chatgpt_desktop() {
 
 install_chatgpt_desktop
 
-# Vectora currently publishes its Linux desktop package as an x64 .deb.
+# Vectora publishes Arch packages in its GitHub releases. Select the package
+# matching the machine architecture and verify its published SHA-256 digest.
+install_arch_vectora() {
+  local arch_suffix
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+
+  if preflight_has_command vectora; then
+    logsuccess "Vectora já instalado; pulando."
+    return 0
+  fi
+
+  case "$(uname -m)" in
+    x86_64) arch_suffix=linux-x64.pacman ;;
+    aarch64) arch_suffix=linux-aarch64.pacman ;;
+    *) loginfo "Vectora não publica pacote Pacman para $(uname -m); pulando."; return 0 ;;
+  esac
+
+  # shellcheck disable=SC2016 # The child Bash downloads and installs the release package.
+  run_install_job "Install Vectora from its official Arch release" bash -c '
+    set -Eeuo pipefail
+    release_file=$(mktemp /tmp/vectora-release.XXXXXX)
+    package_file=$(mktemp --suffix=.pacman /tmp/vectora.XXXXXX)
+    trap '\''rm -f -- "$release_file" "$package_file"'\'' EXIT
+    curl -fsSL https://api.github.com/repos/vectora-company/vectora/releases/latest \
+      -H "Accept: application/vnd.github+json" \
+      -H "User-Agent: dotfiles-installer" -o "$release_file"
+    mapfile -t asset_info < <(python3 -c '\''
+import json, sys
+release = json.load(open(sys.argv[1], encoding="utf-8"))
+asset = next((item for item in release["assets"] if item["name"].endswith(sys.argv[2])), None)
+if asset is None:
+    raise SystemExit("Vectora release has no matching Arch package")
+print(asset["browser_download_url"])
+print(asset.get("digest", ""))
+'\'' "$release_file" "$1")
+    asset_url=${asset_info[0]:-}
+    asset_digest=${asset_info[1]#sha256:}
+    [[ -n "$asset_url" && "$asset_digest" =~ ^[[:xdigit:]]{64}$ ]] || {
+      printf "Vectora Arch package URL or SHA-256 digest is missing.\\n" >&2
+      exit 1
+    }
+    curl -fL "$asset_url" -o "$package_file"
+    printf "%s  %s\\n" "$asset_digest" "$package_file" | sha256sum --check -
+    pacman_options=(-U --needed)
+    [[ "${OM_INSTALL_ASSUME_YES:-0}" != 1 ]] || pacman_options+=(--noconfirm)
+    sudo pacman "${pacman_options[@]}" "$package_file"
+  ' dotfiles-vectora "$arch_suffix"
+}
+
+install_arch_vectora
+install_arch_aur_apps
+
+# Vectora publishes a .deb for Pop!_OS/Ubuntu.
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]]; then
   if dpkg-query -W -f='${db:Status-Abbrev}' vectora 2>/dev/null | grep -q '^ii'; then
