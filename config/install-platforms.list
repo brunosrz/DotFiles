@@ -6,5 +6,6 @@ pop pop apt
 debian debian apt
 fedora fedora,fedora-asahi-remix dnf
 arch arch,omarchy pacman
+nixos nixos nix
 alpine alpine apk
 lfs lfs,lebasix linuxbrew

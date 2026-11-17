@@ -272,6 +272,14 @@ case "$(uname -s)" in
     ;;
 esac
 
+if [[ "$OP_SYSTEM" == nixos ]]; then
+  add_install_path \
+    "$HOME/.nix-profile/bin" \
+    "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profile/bin" \
+    "/etc/profiles/per-user/$(id -un)/bin" \
+    /run/current-system/sw/bin
+fi
+
 # Build the inventory once, before package installation, and reuse it during
 # final verification. This makes the initial report match the actual toolchain.
 required_commands=(
@@ -282,6 +290,14 @@ if [[ "$OP_SYSTEM" != lfs ]]; then
 fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
   required_commands+=(nethogs sensors-detect podman podman-compose xfreerdp3 protoc rsvg-convert)
+  case "$OP_SYSTEM:${VERSION_ID:-}:$(dpkg --print-architecture)" in
+    pop:*:amd64|pop:*:arm64|ubuntu:24.04:amd64|ubuntu:24.04:arm64|ubuntu:26.04:amd64|ubuntu:26.04:arm64|debian:13:amd64|debian:13:arm64)
+      required_commands+=(chatgpt)
+      ;;
+  esac
+  if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
+    [[ "$(dpkg --print-architecture)" != amd64 ]] || required_commands+=(vectora)
+  fi
 fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   "$(install_package_manager "$OP_SYSTEM")" == dnf ||
@@ -290,6 +306,10 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   case "$(uname -m)" in
     x86_64|aarch64) required_commands+=(rustdesk) ;;
   esac
+elif [[ "$OP_SYSTEM" == nixos ]]; then
+  required_commands+=(ssh tailscale bluetoothctl blueman-applet rustdesk nethogs sensors-detect podman podman-compose xfreerdp protoc rsvg-convert)
+elif [[ "$OP_SYSTEM" == arch ]]; then
+  required_commands+=(ssh sshd tailscale bluetoothctl blueman-applet nethogs sensors-detect podman podman-compose xfreerdp3 protoc rsvg-convert)
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
   required_commands+=(onboard wvkbd-mobintl)
@@ -299,12 +319,16 @@ if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
 fi
 if [[ "$OP_SYSTEM" == lfs ]]; then
   required_commands+=(brew)
-elif [[ "$OP_SYSTEM" != alpine ]]; then
+elif [[ "$OP_SYSTEM" != alpine && "$OP_SYSTEM" != nixos ]]; then
   required_commands+=(pyenv)
 fi
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
   required_commands+=(node npm pnpm prettier bun claude omniroute wrangler vercel uv pyright ruff ty scons pre-commit)
-  required_commands+=(go gofmt rustup rustc cargo rustfmt rust-analyzer gitleaks)
+  if [[ "$OP_SYSTEM" == nixos ]]; then
+    required_commands+=(go gofmt rustc cargo rustfmt rust-analyzer gitleaks)
+  else
+    required_commands+=(go gofmt rustup rustc cargo rustfmt rust-analyzer gitleaks)
+  fi
   if [[ "$OP_SYSTEM" != alpine && "$OP_SYSTEM" != lfs ]]; then
     required_commands+=(python)
   fi
@@ -345,6 +369,49 @@ flatpak_apps=(
   md.obsidian.Obsidian
   org.kde.dolphin
 )
+
+flatpak_app_is_installed() {
+  command -v flatpak >/dev/null 2>&1 &&
+    flatpak list --app --columns=application 2>/dev/null | grep -Fxq "$1"
+}
+
+if ! command -v google-chrome-stable >/dev/null 2>&1 &&
+  ! command -v google-chrome >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed com.google.Chrome; then
+  flatpak_apps+=(com.google.Chrome)
+fi
+if ! command -v minecraft-launcher >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed com.mojang.Minecraft; then
+  flatpak_apps+=(com.mojang.Minecraft)
+fi
+if ! command -v obs >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed com.obsproject.Studio; then
+  flatpak_apps+=(com.obsproject.Studio)
+fi
+
+# Reuse native installations when present; use Flathub for these desktop apps
+# on systems where the corresponding command is absent.
+if ! command -v code >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed com.visualstudio.code; then
+  flatpak_apps+=(com.visualstudio.code)
+fi
+if ! command -v firefox >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed org.mozilla.firefox; then
+  flatpak_apps+=(org.mozilla.firefox)
+fi
+if ! command -v libreoffice >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed org.libreoffice.LibreOffice; then
+  flatpak_apps+=(org.libreoffice.LibreOffice)
+fi
+if ! command -v steam >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed com.valvesoftware.Steam; then
+  flatpak_apps+=(com.valvesoftware.Steam)
+fi
+artcraft_flatpak_apps=()
+if ! command -v artcraft-launcher >/dev/null 2>&1 &&
+  ! flatpak_app_is_installed ai.storyteller.artcraft-launcher; then
+  artcraft_flatpak_apps+=(ai.storyteller.artcraft-launcher)
+fi
 cosmic_flatpak_apps=()
 if [[ "$OP_SYSTEM" == "pop" ]]; then
   cosmic_flatpak_apps=(
@@ -368,7 +435,8 @@ for flatpak_app in "${cosmic_flatpak_apps[@]}"; do
   fi
 done
 
-if dpkg-query -W -f='${db:Status-Abbrev}' git-desktop 2>/dev/null | grep -q '^ii'; then
+if command -v gitdesktop >/dev/null 2>&1 ||
+  [[ -x "$HOME/.local/opt/gitdesktop/GitDesktop.AppImage" ]]; then
   logsuccess "GitDesktop: já instalado"
 else
   loginfo "GitDesktop: pendente"
@@ -567,7 +635,9 @@ install_tailscale() {
     return 0
   fi
 
-  if command -v tailscale >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
+  if [[ "$OP_SYSTEM" == nixos ]]; then
+    loginfo "Tailscale está no perfil Nix; habilite services.tailscale.enable na configuração do NixOS."
+  elif command -v tailscale >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
     run_install_job "Enable Tailscale service" sudo systemctl enable --now tailscaled.service
     if ! tailscale status >/dev/null 2>&1; then
       loginfo "Para autenticar este computador no tailnet, execute: sudo tailscale up"
@@ -578,7 +648,9 @@ install_tailscale() {
 install_tailscale
 
 # Keep SSH available over the private Tailscale network after reboot.
-if command -v systemctl >/dev/null 2>&1; then
+if [[ "$OP_SYSTEM" == nixos ]]; then
+  loginfo "No NixOS, habilite services.tailscale.enable, services.openssh.enable, hardware.bluetooth.enable, services.blueman.enable e virtualisation.podman.enable na configuração declarativa."
+elif command -v systemctl >/dev/null 2>&1; then
   case "$(install_package_manager "$OP_SYSTEM")" in
     apt)
       run_install_job "Enable SSH server" sudo systemctl enable --now ssh.service
@@ -616,6 +688,22 @@ if [[ "$OP_SYSTEM" == lfs ]]; then
 
 elif [[ "$OP_SYSTEM" == alpine ]]; then
   loginfo "Alpine: using apk Node/Python."
+
+elif [[ "$OP_SYSTEM" == nixos ]]; then
+  loginfo "Configurando Node.js e Bun pelo perfil Nix..."
+  local_missing_nix_tools=()
+  for nix_tool in nodejs bun; do
+    case "$nix_tool" in
+      nodejs) nix_command=node ;;
+      bun) nix_command=bun ;;
+    esac
+    if ! command -v "$nix_command" >/dev/null 2>&1; then
+      local_missing_nix_tools+=("$nix_tool")
+    fi
+  done
+  if (( ${#local_missing_nix_tools[@]} )); then
+    nix_profile_install_packages "${local_missing_nix_tools[@]}"
+  fi
 
 else
   export NVM_DIR="$HOME/.nvm"
@@ -664,22 +752,31 @@ fi
 # Bun, Claude Code and OmniRoute.
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
 
-  if [[ ! -x "$BUN_INSTALL/bin/bun" ]]; then
+  if [[ "$OP_SYSTEM" == nixos ]]; then
+    command -v bun >/dev/null 2>&1 || nix_profile_install_packages bun
+  elif [[ ! -x "$BUN_INSTALL/bin/bun" ]]; then
     loginfo "Instalando Bun..."
     run_remote_script /bin/bash https://bun.com/install
   fi
 
-  if [[ -x "$BUN_INSTALL/bin/bun" ]]; then
-    add_install_path "$BUN_INSTALL/bin"
+  bun_executable=""
+  if [[ "$OP_SYSTEM" == nixos ]]; then
+    bun_executable=$(command -v bun 2>/dev/null || true)
+  elif [[ -x "$BUN_INSTALL/bin/bun" ]]; then
+    bun_executable="$BUN_INSTALL/bin/bun"
+  fi
+
+  if [[ -n "$bun_executable" ]]; then
+    add_install_path "$BUN_INSTALL/bin" "$PNPM_HOME"
 
     if [[ ! -x "$BUN_INSTALL/bin/pnpm" && ! -x "$PNPM_HOME/pnpm" ]]; then
-      run_install_job "Install pnpm with Bun" "$BUN_INSTALL/bin/bun" \
+      run_install_job "Install pnpm with Bun" "$bun_executable" \
         add --global pnpm
       add_install_path "$BUN_INSTALL/bin" "$PNPM_HOME"
     fi
 
     if [[ ! -x "$BUN_INSTALL/bin/prettier" ]]; then
-      run_install_job "Install Prettier with Bun" "$BUN_INSTALL/bin/bun" \
+      run_install_job "Install Prettier with Bun" "$bun_executable" \
         add --global prettier
       add_install_path "$BUN_INSTALL/bin"
     fi
@@ -688,7 +785,7 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
       loginfo "Instalando Claude Code CLI..."
 
       run_install_job "Install Claude Code with Bun" \
-        "$BUN_INSTALL/bin/bun" add --global @anthropic-ai/claude-code
+        "$bun_executable" add --global @anthropic-ai/claude-code
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
@@ -696,19 +793,19 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
       loginfo "Instalando OmniRoute CLI..."
 
       run_install_job "Install OmniRoute with Bun" \
-        "$BUN_INSTALL/bin/bun" add --global omniroute@latest
+        "$bun_executable" add --global omniroute@latest
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
     if [[ ! -x "$BUN_INSTALL/bin/wrangler" ]]; then
       run_install_job "Install Cloudflare Wrangler with Bun" \
-        "$BUN_INSTALL/bin/bun" add --global wrangler
+        "$bun_executable" add --global wrangler
       add_install_path "$BUN_INSTALL/bin"
     fi
 
     if [[ ! -x "$BUN_INSTALL/bin/vercel" ]]; then
       run_install_job "Install Vercel CLI with Bun" \
-        "$BUN_INSTALL/bin/bun" add --global vercel
+        "$bun_executable" add --global vercel
       add_install_path "$BUN_INSTALL/bin"
     fi
   else
@@ -744,6 +841,14 @@ if configure_install_python; then
     "$HOME/.pyenv/bin" \
     "$HOME/.pyenv/shims" \
     "${NVM_BIN:-}"
+  if [[ "$OP_SYSTEM" == nixos ]] &&
+    ! command -v python >/dev/null 2>&1 &&
+    command -v python3 >/dev/null 2>&1 &&
+    [[ ! -e "$HOME/.local/bin/python" && ! -L "$HOME/.local/bin/python" ]]; then
+    mkdir -p "$HOME/.local/bin"
+    ln -s "$(command -v python3)" "$HOME/.local/bin/python"
+    add_install_path "$HOME/.local/bin"
+  fi
   logsuccess "Python setup completed."
 else
   python_status=$?
@@ -844,14 +949,29 @@ install_gitleaks() {
 }
 
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
-  loginfo "Configurando a toolchain Go..."
-  install_go_toolchain
+  if [[ "$OP_SYSTEM" == nixos ]]; then
+    loginfo "Configurando a toolchain Go, Rust e Gitleaks pelo perfil Nix..."
+    local_missing_nix_tool_packages=()
+    local_nix_tool_packages=(go rustc cargo rustfmt clippy rust-analyzer gitleaks)
+    local_nix_tool_commands=(go rustc cargo rustfmt clippy-driver rust-analyzer gitleaks)
+    for ((nix_tool_index = 0; nix_tool_index < ${#local_nix_tool_packages[@]}; nix_tool_index++)); do
+      if ! command -v "${local_nix_tool_commands[$nix_tool_index]}" >/dev/null 2>&1; then
+        local_missing_nix_tool_packages+=("${local_nix_tool_packages[$nix_tool_index]}")
+      fi
+    done
+    if (( ${#local_missing_nix_tool_packages[@]} )); then
+      nix_profile_install_packages "${local_missing_nix_tool_packages[@]}"
+    fi
+  else
+    loginfo "Configurando a toolchain Go..."
+    install_go_toolchain
 
-  loginfo "Configurando a toolchain Rust para desenvolvimento..."
-  install_rust_toolchain
+    loginfo "Configurando a toolchain Rust para desenvolvimento..."
+    install_rust_toolchain
 
-  loginfo "Instalando Gitleaks globalmente..."
-  install_gitleaks
+    loginfo "Instalando Gitleaks globalmente..."
+    install_gitleaks
+  fi
 fi
 
 # Git is a bootstrap dependency for NVM/pyenv; install gh and the terminal/
@@ -862,13 +982,15 @@ install_post_python_packages() {
   manager=$(install_package_manager "$OP_SYSTEM") || return $?
 
   case "$manager" in
-    apt|dnf|pacman|apk|linuxbrew) ;;
+    apt|dnf|pacman|apk|linuxbrew|nix) ;;
     *) logerror "Gerenciador não suportado para ferramentas pós-Python: $manager"; return 1 ;;
   esac
 
   for requested in "$@"; do
     case "$requested:$manager" in
       gh:pacman|gh:apk) package=github-cli ;;
+      zsh:nix) package=zsh ;;
+      tmux:nix) package=tmux ;;
       *) package=$requested ;;
     esac
     if ! command -v "$requested" >/dev/null 2>&1; then
@@ -892,6 +1014,9 @@ install_post_python_packages() {
       [[ "${OM_INSTALL_ASSUME_YES:-0}" != 1 ]] || pacman_options+=(--noconfirm)
       run_install_job "Install $* with Pacman" \
         sudo pacman "${pacman_options[@]}" "${packages[@]}"
+      ;;
+    nix)
+      nix_profile_install_packages "${packages[@]}"
       ;;
     apk)
       run_install_job "Install $* with APK" \
@@ -987,6 +1112,57 @@ authenticate_gh_from_dotenv() {
 
 authenticate_gh_from_dotenv
 
+# Install the official ChatGPT desktop package on APT systems. The package
+# registers its signed update source during installation.
+install_chatgpt_desktop() {
+  local architecture
+  case "$OP_SYSTEM:${VERSION_ID:-}" in
+    pop:*|ubuntu:24.04|ubuntu:26.04|debian:13) ;;
+    *) return 0 ;;
+  esac
+  [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] || return 0
+  command -v chatgpt >/dev/null 2>&1 && {
+    logsuccess "ChatGPT Desktop já instalado; pulando."
+    return 0
+  }
+
+  case "$(dpkg --print-architecture)" in
+    amd64) architecture=amd64 ;;
+    arm64) architecture=arm64 ;;
+    *) loginfo "ChatGPT Desktop não tem pacote para $(dpkg --print-architecture); pulando."; return 0 ;;
+  esac
+
+  # shellcheck disable=SC2016 # The child Bash expands the package URL argument.
+  run_install_job "Install ChatGPT Desktop" bash -c '
+    set -Eeuo pipefail
+    deb_file=$(mktemp --suffix=.deb /tmp/chatgpt.XXXXXX)
+    trap '\''rm -f "$deb_file"'\'' EXIT
+    chmod 644 "$deb_file"
+    curl -fL "https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_${1}.deb" -o "$deb_file"
+    sudo apt-get install -y "$deb_file"
+  ' dotfiles-chatgpt "$architecture"
+}
+
+install_chatgpt_desktop
+
+# Vectora currently publishes its Linux desktop package as an x64 .deb.
+if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]] &&
+  [[ "$(dpkg --print-architecture)" == amd64 ]]; then
+  if dpkg-query -W -f='${db:Status-Abbrev}' vectora 2>/dev/null | grep -q '^ii'; then
+    logsuccess "Vectora já instalado; pulando."
+  else
+    # shellcheck disable=SC2016 # The child Bash performs the download and install.
+    run_install_job "Install Vectora Desktop" bash -c '
+      set -Eeuo pipefail
+      deb_file=$(mktemp --suffix=.deb /tmp/vectora.XXXXXX)
+      trap '\''rm -f "$deb_file"'\'' EXIT
+      chmod 644 "$deb_file"
+      curl -fL https://services.vectora.company/download/latest/linux-x64.deb -o "$deb_file"
+      sudo apt-get install -y "$deb_file"
+    ' dotfiles-vectora
+  fi
+fi
+
 # GitDesktop's official Linux .deb registers a native desktop application.
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]] &&
@@ -997,10 +1173,93 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
     deb_file=$(mktemp --suffix=.deb /tmp/gitdesktop.XXXXXX)
     trap '\''rm -f "$deb_file"'\'' EXIT
     chmod 644 "$deb_file"
-    curl -fsSL "$1" -o "$deb_file"
+    deb_url=$(curl -fsSL https://api.github.com/repos/theBGuy/GitDesktop/releases/latest |
+      python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a[\"browser_download_url\"] for a in d[\"assets\"] if a[\"name\"].endswith(\"_amd64.deb\")), \"\"))")
+    [[ -n "$deb_url" ]] || { printf "No amd64 GitDesktop DEB found.\\n" >&2; exit 1; }
+    curl -fL "$deb_url" -o "$deb_file"
     sudo apt-get install -y "$deb_file"
-  ' dotfiles-gitdesktop \
-    https://github.com/theBGuy/GitDesktop/releases/download/v0.13.8/GitDesktop_0.13.8_amd64.deb
+  ' dotfiles-gitdesktop
+fi
+
+if [[ "$(install_package_manager "$OP_SYSTEM")" == dnf ]] &&
+  [[ "$(uname -m)" == x86_64 ]] &&
+  ! command -v gitdesktop >/dev/null 2>&1; then
+  # shellcheck disable=SC2016 # The child Bash resolves and installs the latest RPM.
+  run_install_job "Install GitDesktop RPM" bash -c '
+    set -Eeuo pipefail
+    rpm_file=$(mktemp --suffix=.rpm /tmp/gitdesktop.XXXXXX)
+    trap '\''rm -f "$rpm_file"'\'' EXIT
+    chmod 644 "$rpm_file"
+    rpm_url=$(curl -fsSL https://api.github.com/repos/theBGuy/GitDesktop/releases/latest |
+      python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a[\"browser_download_url\"] for a in d[\"assets\"] if a[\"name\"].endswith(\"x86_64.rpm\")), \"\"))")
+    [[ -n "$rpm_url" ]] || { printf "No x64 GitDesktop RPM found.\\n" >&2; exit 1; }
+    curl -fL "$rpm_url" -o "$rpm_file"
+    sudo dnf install -y "$rpm_file"
+  ' dotfiles-gitdesktop-rpm
+fi
+
+# GitDesktop publishes an AppImage for Arch and NixOS. NixOS uses appimage-run
+# from the user profile; Arch uses its native FUSE runtime.
+if [[ "$OP_SYSTEM" == arch || "$OP_SYSTEM" == nixos ]] &&
+  [[ "$(uname -m)" == x86_64 ]] &&
+  ! command -v gitdesktop >/dev/null 2>&1; then
+  gitdesktop_appimage="$HOME/.local/opt/gitdesktop/GitDesktop.AppImage"
+  if [[ ! -x "$gitdesktop_appimage" ]]; then
+    # shellcheck disable=SC2016 # The child Bash resolves and installs the latest AppImage.
+    run_install_job "Install GitDesktop AppImage" bash -c '
+      set -Eeuo pipefail
+      appimage_file=$1
+      mkdir -p "$(dirname "$appimage_file")"
+      release=$(mktemp /tmp/gitdesktop-release.XXXXXX)
+      trap '\''rm -f "$release"'\'' EXIT
+      curl -fsSL https://api.github.com/repos/theBGuy/GitDesktop/releases/latest -o "$release"
+      appimage_url=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(next((a[\"browser_download_url\"] for a in d[\"assets\"] if a[\"name\"].endswith(\"_amd64.AppImage\")), \"\"))" "$release")
+      [[ -n "$appimage_url" ]] || { printf "No x64 GitDesktop AppImage found.\\n" >&2; exit 1; }
+      curl -fL "$appimage_url" -o "$appimage_file"
+      chmod 755 "$appimage_file"
+    ' dotfiles-gitdesktop-appimage "$gitdesktop_appimage"
+  fi
+
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+  gitdesktop_runner=""
+  if [[ "$OP_SYSTEM" == nixos ]]; then
+    gitdesktop_runner=$(command -v appimage-run 2>/dev/null || true)
+    if [[ -z "$gitdesktop_runner" ]]; then
+      logerror "appimage-run não foi encontrado no perfil NixOS."
+      exit 1
+    fi
+    cat > "$HOME/.local/bin/gitdesktop" <<EOF
+#!/usr/bin/env bash
+exec "$gitdesktop_runner" "$gitdesktop_appimage" "\$@"
+EOF
+    chmod 755 "$HOME/.local/bin/gitdesktop"
+  else
+    ln -sf "$gitdesktop_appimage" "$HOME/.local/bin/gitdesktop"
+  fi
+  cat > "$HOME/.local/share/applications/GitDesktop.desktop" <<EOF
+[Desktop Entry]
+Name=GitDesktop
+Comment=Cliente gráfico para Git
+EOF
+  if [[ -n "$gitdesktop_runner" ]]; then
+    printf 'Exec="%s" "%s" %%U\n' \
+      "$gitdesktop_runner" "$gitdesktop_appimage" \
+      >> "$HOME/.local/share/applications/GitDesktop.desktop"
+  else
+    printf 'Exec="%s" %%U\n' "$gitdesktop_appimage" \
+      >> "$HOME/.local/share/applications/GitDesktop.desktop"
+  fi
+  cat >> "$HOME/.local/share/applications/GitDesktop.desktop" <<EOF
+TryExec="$gitdesktop_appimage"
+Icon=applications-development
+Terminal=false
+Type=Application
+Categories=Development;RevisionControl;
+StartupNotify=true
+EOF
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
+  fi
 fi
 
 # Install current upstream Debian packages without adding their repositories.
@@ -1082,6 +1341,10 @@ install_rustdesk() {
 
 install_rustdesk
 
+if [[ "$OP_SYSTEM" == nixos ]]; then
+  loginfo "No NixOS, o app RustDesk foi instalado no perfil do usuário; configure um serviço de sistema se precisar de acesso antes do login."
+fi
+
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]]; then
   install_latest_github_deb linuxtoys LinuxToys psygreg/linuxtoys
@@ -1129,10 +1392,14 @@ else
       run_install_privileged "$OP_SYSTEM" tee -a /etc/shells >/dev/null
   fi
 
-  current_shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+  if [[ "$OP_SYSTEM" == nixos ]]; then
+    loginfo "No NixOS, defina users.users.<usuário>.shell = pkgs.zsh na configuração do sistema para tornar Zsh o shell de login."
+  else
+    current_shell=$(getent passwd "$(id -un)" | cut -d: -f7)
 
-  if [[ "$current_shell" != "$zsh_path" ]]; then
-    run_install_privileged "$OP_SYSTEM" chsh -s "$zsh_path" "$(id -un)"
+    if [[ "$current_shell" != "$zsh_path" ]]; then
+      run_install_privileged "$OP_SYSTEM" chsh -s "$zsh_path" "$(id -un)"
+    fi
   fi
 fi
 
@@ -1226,6 +1493,14 @@ backup_and_link "$REPO_DIR/tmux/.tmux.conf" "$HOME/.tmux.conf"
 backup_and_link "$REPO_DIR/ghostty" "$HOME/.config/ghostty"
 backup_and_link "$REPO_DIR/fastfetch" "$HOME/.config/fastfetch"
 
+if [[ "$OP_SYSTEM" == nixos ]]; then
+  mkdir -p "$HOME/.config/environment.d"
+  backup_and_link \
+    "$REPO_DIR/desktop/nix-profile-environment.conf" \
+    "$HOME/.config/environment.d/10-dotfiles-nix-profile.conf"
+  loginfo "Os apps dos perfis Nix aparecerão no menu após iniciar uma nova sessão gráfica."
+fi
+
 # Desktop applications distributed through Flathub and COSMIC applets.
 if command -v flatpak >/dev/null 2>&1; then
   loginfo "Configurando Flathub e aplicativos gráficos..."
@@ -1270,6 +1545,25 @@ if command -v flatpak >/dev/null 2>&1; then
   fi
 
   add_install_path "$HOME/.local/share/flatpak/exports/bin"
+
+  if [[ ${#artcraft_flatpak_apps[@]} -gt 0 ]]; then
+    run_install_job "Configure ArtCraft Flatpak repository" \
+      flatpak remote-add --user --if-not-exists artcraft-oci \
+      https://getartcraft.com/artcraft-oci.flatpakrepo
+    if flatpak remotes --columns=name | grep -Fxq artcraft-oci; then
+      for flatpak_app in "${artcraft_flatpak_apps[@]}"; do
+        if flatpak_app_is_installed "$flatpak_app"; then
+          logsuccess "$flatpak_app já instalado; pulando."
+        else
+          run_install_job "Install ArtCraft Flatpak $flatpak_app" \
+            flatpak install --user --noninteractive --assumeyes \
+            artcraft-oci "$flatpak_app"
+        fi
+      done
+    fi
+  fi
+elif [[ "$OP_SYSTEM" == nixos ]]; then
+  loginfo "No NixOS, Flatpak só será instalado quando services.flatpak.enable estiver ativado na configuração declarativa."
 fi
 
 # Keep both virtual keyboards discoverable in the application menu.

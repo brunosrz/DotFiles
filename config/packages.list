@@ -1,13 +1,51 @@
 # Package catalog: selectors provider package [option]
 # Selectors: platform or package manager from install-platforms.list.
 # apt shares packages between Debian and Ubuntu.
-# Providers: native package managers and Homebrew.
-# Optional command probes are supported for LFS Homebrew rows.
+# Providers: native package managers, Nix profiles and Homebrew.
+# Optional fourth field overrides the executable probe for native packages.
 # No inline comments.
 # Keep shared packages on one row; distro-specific names need separate rows.
 # Consumed by install.sh. See docs/installation.md.
 
 # native
+nixos native git
+nixos native gh
+nixos native zsh
+nixos native tmux
+nixos native fastfetch
+nixos native firefox
+nixos native fd fd
+nixos native fzf
+nixos native bat bat
+nixos native shellcheck
+nixos native ffmpeg
+nixos native openssh ssh
+nixos native tailscale
+nixos native bluez bluetoothctl
+nixos native blueman blueman-applet
+nixos native vlc
+nixos native ghostty
+nixos native podman
+nixos native podman-compose
+nixos native freerdp xfreerdp
+nixos native protobuf protoc
+nixos native nethogs
+nixos native lm_sensors sensors-detect
+nixos native librsvg rsvg-convert
+nixos native rustdesk
+nixos native appimage-run
+arch native zsh
+arch native tmux
+arch native python python3
+arch native shellcheck
+arch native nethogs
+arch native lm_sensors sensors-detect
+arch native podman
+arch native podman-compose
+arch native freerdp xfreerdp3
+arch native protobuf protoc
+arch native librsvg rsvg-convert
+arch native fuse2
 apt,fedora,arch native aria2
 apt,fedora native autoconf
 apt,fedora native automake
@@ -21,6 +59,7 @@ apt,fedora,arch native curl
 arch native expat
 fedora,arch native fastfetch
 arch native fd
+arch native firefox
 apt,fedora native fd-find
 apt,arch native ffmpeg
 fedora native ffmpeg-free
@@ -89,7 +128,7 @@ apt,fedora,arch native blueman
 apt native openssh-client
 apt native openssh-server
 fedora native openssh-clients
-arch native openssh
+arch native openssh ssh
 arch native tailscale
 apt native xdg-utils
 apt,fedora,arch native tree

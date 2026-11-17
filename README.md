@@ -6,18 +6,27 @@ no dia a dia e refletem minhas preferências.
 Este repositório tem como alvo somente o Linux.
 
 O instalador oferece suporte a Ubuntu/Pop!_OS, Debian, Fedora (incluindo Fedora
-Asahi Remix), Arch/Omarchy, Alpine e LFS. Ele rejeita sistemas baseados em
-OSTree e distribuições desconhecidas. Depois de Node/Bun e da suíte Python, o
+Asahi Remix), Arch/Omarchy, NixOS, Alpine e LFS. Ele rejeita sistemas baseados
+em OSTree e distribuições desconhecidas. Em Arch usa pacman sem executar uma
+atualização parcial do sistema. Em NixOS, instala pacotes de usuário com
+`nix profile`; serviços, Flatpak e seleção de shell continuam definidos pela
+configuração declarativa do NixOS. Depois de Node/Bun e da suíte Python, o
 instalador prepara GitHub CLI, GitDesktop, Ghostty, Zsh, tmux e seus arquivos de
 configuração. Git permanece entre os pré-requisitos de bootstrap. GitDesktop é
-instalado pelo `.deb` oficial em sistemas APT x64. Zen Browser fica para
-instalação manual. Mission Center e CopyQ são instalados pelo Flathub; VLC é
+instalado pelo `.deb` oficial em sistemas APT x64, pelo RPM oficial no Fedora e
+pelo AppImage oficial em Arch e NixOS. Zen Browser fica para instalação manual.
+Mission Center e CopyQ são instalados pelo Flathub; VLC é
 instalado pelo gerenciador nativo de pacotes. Gear Lever, Podman Desktop,
-Warehouse, Flatseal, Obsidian e Dolphin também são instalados pelo Flathub.
+Warehouse, Flatseal, Obsidian, Dolphin, Chrome, Minecraft Launcher e OBS também
+são instalados pelo Flathub. Se os aplicativos ArtCraft não estiverem
+instalados nativamente, o instalador usa o repositório Flatpak oficial do
+ArtCraft e instala seu launcher.
 RustDesk é instalado pelo pacote oficial mais recente e seu serviço fica
-habilitado para iniciar com o sistema. Tailscale é instalado pelo instalador
-oficial, e o cliente e servidor OpenSSH são instalados; o servidor fica
-habilitado para conexões privadas. O
+habilitado para iniciar com o sistema nas distros com systemd suportadas; no
+NixOS, o pacote fica no perfil e os serviços devem ser declarados. Tailscale é
+instalado por pacote nativo no Arch/NixOS e pelo instalador oficial nas distros
+APT/DNF. O cliente OpenSSH é instalado e o servidor é ativado para conexões
+privadas onde o sistema permite; no NixOS, declare o serviço. O
 instalador não autentica o computador na sua conta Tailscale nem define senha
 do RustDesk: execute `sudo tailscale up` e configure uma senha permanente no
 RustDesk após a instalação. No Android, use Tailscale junto do ConnectBot para
@@ -54,6 +63,16 @@ gerenciadores de pacotes estão em
 distro que use um gerenciador já suportado não exige uma nova ramificação no
 código de detecção.
 
+No Pop!_OS atual, a seleção de aplicativos abrange os Flatpaks Chrome, Minecraft
+Launcher, OBS, Mission Center, CopyQ, Gear Lever, Podman Desktop, Warehouse,
+Flatseal, Obsidian e Dolphin, além do applet COSMIC de status. Entre os apps
+nativos presentes nesta máquina estão VS Code, Firefox, Claude Desktop,
+GitDesktop, Ghostty, LinuxToys, RustDesk, Vectora, ChatGPT/Codex, ArtCraft
+Launcher e seus apps FigCraft, GridCraft, PDFCraft e WordCraft, LibreOffice,
+VLC e Steam. O instalador automatiza os formatos publicados e compatíveis com
+cada distribuição; os `.deb` proprietários sem pacote compatível ficam
+restritos ao Pop!_OS/Ubuntu ou exigem instalação manual.
+
 Até agora, não encontramos grandes problemas. Isso não garante que o instalador
 funcione na sua máquina.
 
@@ -65,8 +84,8 @@ OmniRoute, RustDesk, Tailscale e os clientes/servidores OpenSSH. No Pop!_OS/Ubun
 Onboard e wvkbd como teclados virtuais. O wvkbd é voltado a sessões Wayland
 baseadas em wlroots; Onboard continua disponível como alternativa.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos
-globais podem depender do ambiente gráfico. O VS Code não é instalado pelo
-dotfiles; suas extensões aparecem como recomendações em
+globais podem depender do ambiente gráfico. O VS Code é instalado pelo Flathub
+quando não há uma versão nativa; suas extensões aparecem como recomendações em
 `.vscode/extensions.json`. No fim, se o VS Code estiver instalado, ele vira o
 aplicativo padrão para texto e código. O VLC é configurado como padrão para
 imagens, áudio e vídeo.
@@ -85,6 +104,19 @@ e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da
 versão. No LFS, instale Flatpak antes de executar o instalador.
+No NixOS, o usuário precisa ter o Nix disponível e, para instalar os apps
+Flatpak, executar AppImages e usar os serviços configurados pelo dotfiles,
+habilitar `services.flatpak.enable`, `xdg.portal.enable`,
+`services.openssh.enable`, `services.tailscale.enable`,
+`hardware.bluetooth.enable`, `services.blueman.enable`,
+`virtualisation.podman.enable`, `programs.appimage.enable` e
+`programs.appimage.binfmt = true` em sua configuração declarativa e reconstruir
+o sistema antes de executar `install.sh`. Para usar Zsh como shell de login,
+defina também `programs.zsh.enable = true` e
+`users.users.<usuário>.shell = pkgs.zsh` para a conta correta. O instalador não
+edita `configuration.nix` nem executa `nixos-rebuild`.
+O instalador inclui os perfis Nix em `XDG_DATA_DIRS`; os apps novos devem
+aparecer no menu depois de sair e entrar na sessão gráfica.
 O instalador mantém o checkout usado para configurar o sistema em `~/dotfiles`.
 Se for iniciado de outro local, copia o repositório para esse caminho e usa a
 cópia da home para criar os links e configurar o shell. Se `~/dotfiles` já

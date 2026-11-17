@@ -39,6 +39,36 @@ install_package_manager() {
   return 1
 }
 
+# NixOS packages are installed into the user's Nix profile. System services and
+# shell selection still belong in the declarative NixOS configuration.
+nix_profile_install_packages() {
+  local package
+  local -a package_refs=()
+
+  [[ "${OP_SYSTEM:-}" == nixos ]] || {
+    printf 'Nix profile installation requested outside NixOS.\n' >&2
+    return 1
+  }
+  command -v nix >/dev/null 2>&1 || {
+    printf 'Nix command not found.\n' >&2
+    return 127
+  }
+
+  for package in "$@"; do
+    package_refs+=("nixpkgs#$package")
+  done
+  (( ${#package_refs[@]} )) || return 0
+
+  run_install_job "Install $* with Nix profile" \
+    nix --extra-experimental-features 'nix-command flakes' profile install \
+    "${package_refs[@]}"
+  add_install_path \
+    "$HOME/.nix-profile/bin" \
+    "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profile/bin" \
+    "/etc/profiles/per-user/$(id -un)/bin" \
+    /run/current-system/sw/bin
+}
+
 require_new_toolchain_dir() {
   local target=$1
   if [[ -e "$target" || -L "$target" ]]; then
@@ -128,6 +158,7 @@ install_platform_packages() {
       apt) dpkg-query -W -f='${db:Status-Abbrev}' "$package" 2>/dev/null | grep -q '^ii' ;;
       dnf) rpm -q "$package" >/dev/null 2>&1 ;;
       pacman) pacman -Q "$package" >/dev/null 2>&1 ;;
+      nix) command -v "${_option:-$package}" >/dev/null 2>&1 ;;
       apk) apk info -e "$package" >/dev/null 2>&1 ;;
       *) return 1 ;;
     esac
@@ -172,7 +203,7 @@ install_platform_packages() {
       fi
       return 0
       ;;
-    apt|dnf|pacman|apk) ;;
+    apt|dnf|pacman|apk|nix) ;;
     *) printf 'Unsupported package manager: %s\n' "$manager" >&2; return 1 ;;
   esac
 
@@ -235,10 +266,15 @@ install_platform_packages() {
           sudo pacman "${pacman_options[@]}" "${native_packages[@]}" || return $?
       fi
       ;;
+    nix)
+      if (( ${#native_packages[@]} )); then
+        nix_profile_install_packages "${native_packages[@]}" || return $?
+      fi
+      ;;
   esac
 
-  install_homebrew
   if (( ${#brew_packages[@]} )); then
+    install_homebrew || return $?
     run_install_job "Install Homebrew platform packages" \
       brew install "${brew_packages[@]}"
   fi

@@ -37,6 +37,35 @@ configure_install_python() {
   local python_version pyenv_init tool python_path
   # This function is called in an if: Bash disables errexit throughout its body.
   # Every required operation must therefore propagate failure explicitly.
+  if [[ "${OP_SYSTEM:-}" == nixos ]]; then
+    local -a missing_nix_python_packages=()
+    PYTHON_SETUP_STEP="Install Nix Python tools"
+    command -v uv >/dev/null 2>&1 || missing_nix_python_packages+=(uv)
+    command -v python3 >/dev/null 2>&1 || missing_nix_python_packages+=(python3)
+    if (( ${#missing_nix_python_packages[@]} )); then
+      nix_profile_install_packages "${missing_nix_python_packages[@]}" || return $?
+    fi
+    [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != 1 ]] || return 0
+
+    PYTHON_SETUP_STEP="Install managed Python 3.14 with uv"
+    if ! uv python list --only-installed 2>/dev/null | grep -q '^cpython-3\.14'; then
+      run_install_job "Install Python 3.14 with uv" uv python install 3.14 || return $?
+    fi
+    python_path=$(uv python find 3.14) || return $?
+
+    for tool in pre-commit pyright mypy ruff ty deptry pip-check-reqs scons tavily-cli; do
+      PYTHON_SETUP_STEP="Install $tool with uv"
+      install_uv_tool_if_missing "$tool" "$python_path" || return $?
+    done
+
+    PYTHON_SETUP_STEP="Sync the dotfiles development environment"
+    loginfo "Syncing the dotfiles development environment from uv.lock..."
+    run_install_job "Sync Python project environment" \
+      env UV_PROJECT_ENVIRONMENT="$REPO_DIR/.venv" uv sync \
+      --project "$REPO_DIR" --locked --python "$python_path" || return $?
+    return 0
+  fi
+
   if [[ "${OP_SYSTEM:-}" == alpine || "${OP_SYSTEM:-}" == lfs ]]; then
     PYTHON_SETUP_STEP="Use system Python"
     [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != 1 ]] || return 0
