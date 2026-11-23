@@ -22,6 +22,11 @@ input {
 layout {
     gaps 8
     default-column-width { proportion 0.5; }
+    preset-column-widths {
+        proportion 0.4
+        proportion 0.5
+        proportion 0.6
+    }
 
     focus-ring {
         off
@@ -34,11 +39,15 @@ layout {
 
 animations {
     window-resize {
-        spring damping-ratio=0.85 stiffness=650 epsilon=0.0001
+        spring damping-ratio=0.78 stiffness=550 epsilon=0.0001
+    }
+
+    window-movement {
+        spring damping-ratio=0.78 stiffness=550 epsilon=0.0001
     }
 
     horizontal-view-movement {
-        spring damping-ratio=0.85 stiffness=650 epsilon=0.0001
+        spring damping-ratio=0.78 stiffness=550 epsilon=0.0001
     }
 }
 
@@ -61,6 +70,11 @@ window-rule {
 window-rule {
     match app-id="com.mitchellh.ghostty"
     draw-border-with-background false
+}
+
+window-rule {
+    match app-id="^chatgpt$"
+    min-width 480
 }
 
 debug {

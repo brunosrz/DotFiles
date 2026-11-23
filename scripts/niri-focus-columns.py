@@ -17,6 +17,9 @@ from pathlib import Path
 from typing import Any, cast
 
 ColumnKey = tuple[int, int]
+PRESET_COLUMN_WIDTHS = (0.4, 0.5, 0.6)
+PRESET_WIDTH_TOLERANCE = 0.015
+FOCUS_EVENT_TIMEOUT_SECONDS = 5.0
 NIRI_EXECUTABLE = shutil.which("niri")
 NIRI_NOT_FOUND = "executável niri não encontrado no PATH"
 
@@ -36,7 +39,7 @@ class FocusColumns:
     self.windows: dict[int, dict[str, Any]] = {}
     self.focused_id: int | None = None
     self.compositor_focus_id: int | None = None
-    self.suppressed_focus_ids: deque[int] = deque()
+    self.suppressed_focus_ids: deque[tuple[int, float]] = deque()
     self.managed_columns: dict[ColumnKey, int] = {}
     self.initialized = False
 
@@ -98,8 +101,12 @@ class FocusColumns:
       self.focused_id = self.focused_from_state()
       self.compositor_focus_id = self.focused_id
       self.apply_focus_layout(self.focused_id, None)
-    elif not self.suppressed_focus_ids:
+    else:
       state_focus = self.focused_from_state()
+      if self.is_suppressed_focus(state_focus, allow_queued=True):
+        return
+      if self.suppressed_focus_ids:
+        self.suppressed_focus_ids.clear()
       if state_focus != self.focused_id:
         self.handle_focus(state_focus)
 
@@ -110,10 +117,11 @@ class FocusColumns:
     self.windows[window_id] = window
     self.sync_managed_columns()
     if (
-      not self.suppressed_focus_ids
-      and window.get("is_focused")
+      window.get("is_focused")
       and window_id != self.focused_id
+      and not self.is_suppressed_focus(window_id, allow_queued=True)
     ):
+      self.suppressed_focus_ids.clear()
       self.handle_focus(window_id)
 
   def on_window_closed(self, window_id: object) -> None:
@@ -125,12 +133,37 @@ class FocusColumns:
     }
 
   def on_window_focus_changed(self, window_id: object) -> None:
-    if self.suppressed_focus_ids and window_id == self.suppressed_focus_ids[0]:
-      self.suppressed_focus_ids.popleft()
+    if self.is_suppressed_focus(window_id, consume=True):
+      if isinstance(window_id, int):
+        self.compositor_focus_id = window_id
     elif window_id != self.focused_id and (
       window_id is None or isinstance(window_id, int)
     ):
+      self.suppressed_focus_ids.clear()
       self.handle_focus(window_id)
+
+  def is_suppressed_focus(
+    self,
+    window_id: object,
+    *,
+    consume: bool = False,
+    allow_queued: bool = False,
+  ) -> bool:
+    now = time.monotonic()
+    while self.suppressed_focus_ids and self.suppressed_focus_ids[0][1] < now:
+      self.suppressed_focus_ids.popleft()
+    if not self.suppressed_focus_ids:
+      return False
+    expected_ids = (
+      [expected_id for expected_id, _ in self.suppressed_focus_ids]
+      if allow_queued
+      else [self.suppressed_focus_ids[0][0]]
+    )
+    if window_id not in expected_ids:
+      return False
+    if consume:
+      self.suppressed_focus_ids.popleft()
+    return True
 
   def handle_focus(self, window_id: int | None) -> None:
     previous_id = self.focused_id
@@ -262,7 +295,8 @@ class FocusColumns:
     try:
       if original_focus != window_id:
         self.focus_window(window_id)
-      self.run_niri_action("set-column-width", width)
+      if not self.switch_to_preset_width(window_id, width):
+        self.run_niri_action("set-column-width", width)
     except (OSError, subprocess.SubprocessError, RuntimeError) as error:
       log(f"não consegui ajustar a coluna da janela {window_id}: {error}")
     finally:
@@ -272,14 +306,77 @@ class FocusColumns:
         except (OSError, subprocess.SubprocessError, RuntimeError) as error:
           log(f"não consegui devolver o foco à janela {restore_id}: {error}")
 
+  def switch_to_preset_width(self, window_id: int, width: str) -> bool:
+    try:
+      target = float(width.rstrip("%")) / 100
+    except ValueError:
+      target = -1
+    if target not in PRESET_COLUMN_WIDTHS:
+      return False
+
+    window: dict[str, Any] | None = self.windows.get(window_id)
+    layout: dict[str, Any] = window.get("layout", {}) if window is not None else {}
+    tile_size: object = layout.get("tile_size", [])
+    if not isinstance(tile_size, list) or not tile_size:
+      return False
+    current_width: object = cast("list[Any]", tile_size)[0]
+    if not isinstance(current_width, int | float):
+      return False
+
+    output_width = self.focused_output_width()
+    if output_width is None or output_width <= 0:
+      return False
+    current = current_width / output_width
+    current_index = min(
+      range(len(PRESET_COLUMN_WIDTHS)),
+      key=lambda index: abs(PRESET_COLUMN_WIDTHS[index] - current),
+    )
+    if abs(PRESET_COLUMN_WIDTHS[current_index] - current) > PRESET_WIDTH_TOLERANCE:
+      return False
+
+    target_index = PRESET_COLUMN_WIDTHS.index(target)
+    forward_steps = (target_index - current_index) % len(PRESET_COLUMN_WIDTHS)
+    backward_steps = (current_index - target_index) % len(PRESET_COLUMN_WIDTHS)
+    if forward_steps <= backward_steps:
+      action = "switch-preset-column-width"
+      steps = forward_steps
+    else:
+      action = "switch-preset-column-width-back"
+      steps = backward_steps
+    for _ in range(steps):
+      self.run_niri_action(action)
+    return True
+
+  @staticmethod
+  def focused_output_width() -> float | None:
+    if NIRI_EXECUTABLE is None:
+      return None
+    try:
+      result = subprocess.run(  # noqa: S603
+        [NIRI_EXECUTABLE, "msg", "--json", "focused-output"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=3,
+      )
+      output = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+      return None
+    logical = output.get("logical", {})
+    width = logical.get("width")
+    return float(width) if isinstance(width, int | float) else None
+
   def focus_window(self, window_id: int) -> None:
     if self.compositor_focus_id == window_id:
       return
-    self.suppressed_focus_ids.append(window_id)
+    self.is_suppressed_focus(None)
+    self.suppressed_focus_ids.append(
+      (window_id, time.monotonic() + FOCUS_EVENT_TIMEOUT_SECONDS)
+    )
     try:
       self.run_niri_action("focus-window", "--id", str(window_id))
     except (OSError, subprocess.SubprocessError, RuntimeError):
-      if self.suppressed_focus_ids and self.suppressed_focus_ids[-1] == window_id:
+      if self.suppressed_focus_ids and self.suppressed_focus_ids[-1][0] == window_id:
         self.suppressed_focus_ids.pop()
       raise
     self.compositor_focus_id = window_id
