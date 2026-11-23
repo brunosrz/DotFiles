@@ -75,7 +75,9 @@ e se aplicam às distribuições Linux compatíveis. Os IDs das distribuições 
 gerenciadores de pacotes estão em
 [`config/install-platforms.list`](config/install-platforms.list); incluir outra
 distro que use um gerenciador já suportado não exige uma nova ramificação no
-código de detecção.
+código de detecção. No Arch, o instalador inclui `libxcrypt-compat`, necessário
+para o FPM do electron-builder encontrar `libcrypt.so.1` ao gerar o pacote `.deb`
+do Vectora.
 
 No Pop!_OS atual, a seleção de aplicativos abrange os Flatpaks Chrome, Minecraft
 Launcher, OBS, Mission Center, CopyQ, Gear Lever, Podman Desktop, Warehouse,

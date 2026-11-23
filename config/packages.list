@@ -122,6 +122,7 @@ apt native libssl-dev
 apt,fedora native libtool
 apt native libtool-bin
 arch native libxcrypt
+arch native libxcrypt-compat
 apt,fedora,arch native llvm
 apt native locales
 apt native lm-sensors
