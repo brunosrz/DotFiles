@@ -51,6 +51,7 @@ arch native fuse2
 arch native ghostty
 arch native less
 arch native xdg-terminal-exec
+arch native zram-generator
 arch native breeze-icons
 arch native adw-gtk-theme
 arch native onboard

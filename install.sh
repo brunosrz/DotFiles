@@ -877,6 +877,39 @@ configure_arch_snapd() {
   fi
 }
 
+configure_arch_zram() {
+  local source="$REPO_DIR/desktop/systemd/zram-generator.conf"
+  local target=/etc/systemd/zram-generator.conf
+  local backup
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+
+  if [[ -f "$target" ]] && cmp -s "$source" "$target"; then
+    logsuccess "zram-generator já está configurado para 8 GiB; mantendo."
+    return 0
+  fi
+
+  if [[ -e "$target" || -L "$target" ]]; then
+    backup="$target.bak.$(date '+%Y%m%d-%H%M%S')"
+    run_install_job "Back up the current zram-generator configuration" \
+      sudo cp -a -- "$target" "$backup"
+    if (( LAST_INSTALL_JOB_SKIPPED )); then
+      loginfo "Backup do zram-generator pulado; mantendo a configuração atual."
+      return 0
+    fi
+    loginfo "Configuração anterior do zram salva em $backup."
+  fi
+
+  # shellcheck disable=SC2016 # Paths expand in the privileged child shell.
+  run_install_job "Configure 8 GiB zram on Arch" \
+    bash -c 'set -e; source=$1; target=$2; temporary="$target.dotfiles-tmp"; sudo install -D -m 0644 "$source" "$temporary"; sudo mv -fT "$temporary" "$target"' \
+    dotfiles-zram "$source" "$target"
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Configuração do zram pulada; mantendo o tamanho atual."
+  else
+    logsuccess "zram configurado para 8 GiB; reinicie para aplicar."
+  fi
+}
+
 configure_arch_niri_desktop() {
   local display_manager_unit="" greeter_config_existed=0
   local keyd_config=/etc/keyd/default.conf
@@ -885,6 +918,8 @@ configure_arch_niri_desktop() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
+
+  configure_arch_zram
 
   if command -v noctalia >/dev/null 2>&1; then
     backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
@@ -2342,7 +2377,7 @@ required_links=(
   "$HOME/.zshenv"
   "$HOME/.gitconfig"
   "$HOME/.tmux.conf"
-  "$HOME/.config/ghostty"
+  "$HOME/.config/ghostty/config"
   "$HOME/.config/fastfetch"
 )
 
