@@ -79,6 +79,7 @@ export BUN_INSTALL="$HOME/.bun"
 export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
 export GOPATH="${GOPATH:-$HOME/go}"
 export PATH="$HOME/.local/share/go/bin:$GOPATH/bin:$HOME/.cargo/bin:$REPO_DIR/scripts:$BUN_INSTALL/bin:$PNPM_HOME:$HOME/.local/bin:$HOME/.pyenv/bin:$HOME/.pyenv/shims:$HOME/.local/share/flatpak/exports/bin:$PATH"
+export PAGER="${PAGER:-less -FRX}"
 
 add_install_path() {
   local directory
@@ -184,6 +185,7 @@ load_brew() {
   fi
 
   eval "$("$brew_path" shellenv)"
+  export HOMEBREW_NO_AUTO_UPDATE=1
 
   if [[ "${OP_SYSTEM:-}" == lfs ]]; then
     export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
@@ -236,7 +238,8 @@ backup_and_link() {
 
 
 configure_default_desktop_apps() {
-  local code_desktop="" vlc_desktop="" figcraft_desktop="" figcraft_desktop_file=""
+  local code_desktop="" vlc_desktop="" dolphin_desktop="" ghostty_desktop=""
+  local figcraft_desktop="" figcraft_desktop_file=""
   local app_dir desktop_file desktop_id mime_type user_applications_dir user_desktop_file
   local temp_desktop_file backup_target
   local mime_data_dir mime_package_dir
@@ -270,6 +273,8 @@ configure_default_desktop_apps() {
     code.desktop
     com.visualstudio.code.desktop
   )
+  local -a dolphin_candidates=(org.kde.dolphin.desktop dolphin.desktop)
+  local -a ghostty_candidates=(com.mitchellh.ghostty.desktop ghostty.desktop)
   local -a vlc_candidates=(vlc.desktop org.videolan.VLC.desktop)
   local -a figcraft_candidates=(ai.storyteller.figcraft.desktop)
 
@@ -277,6 +282,26 @@ configure_default_desktop_apps() {
     loginfo "xdg-mime indisponível; pulando aplicativos padrão."
     return 0
   fi
+
+  for desktop_id in "${dolphin_candidates[@]}"; do
+    for app_dir in "${application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        dolphin_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
+
+  for desktop_id in "${ghostty_candidates[@]}"; do
+    for app_dir in "${application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        ghostty_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
 
   # .ts and .mts are shared by TypeScript source and MPEG transport video.
   # Register equal-weight text globs so MIME sniffing can distinguish source
@@ -291,6 +316,22 @@ configure_default_desktop_apps() {
     if ! update-mime-database "$mime_data_dir"; then
       loginfo "Não foi possível atualizar o banco MIME do usuário."
     fi
+  fi
+
+  if [[ -n "$dolphin_desktop" ]]; then
+    for mime_type in inode/directory application/x-directory x-scheme-handler/file; do
+      xdg-mime default "$dolphin_desktop" "$mime_type" >/dev/null 2>&1 || true
+    done
+    logsuccess "Dolphin será o explorador padrão para pastas e arquivos locais."
+  else
+    loginfo "Dolphin não encontrado; mantendo o explorador atual."
+  fi
+
+  if [[ -n "$ghostty_desktop" ]]; then
+    xdg-mime default "$ghostty_desktop" x-scheme-handler/terminal >/dev/null 2>&1 || true
+    logsuccess "Ghostty será o terminal padrão para associações XDG."
+  else
+    loginfo "Ghostty não encontrado; mantendo o terminal atual."
   fi
 
   for desktop_id in "${code_candidates[@]}"; do
@@ -468,9 +509,6 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]]; then
       required_commands+=(chatgpt)
       ;;
   esac
-  if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
-    [[ "$(dpkg --print-architecture)" != amd64 ]] || required_commands+=(vectora)
-  fi
 fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ||
   "$(install_package_manager "$OP_SYSTEM")" == dnf ||
@@ -489,7 +527,9 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
     niri noctalia noctalia-greeter-session noctalia-greeter-apply-appearance
     nmcli nm-connection-editor wpctl
     pavucontrol upower brightnessctl wl-copy yay code onboard wvkbd-mobintl
-    chatgpt claude-desktop vectora
+    chatgpt claude-desktop dolphin missioncenter gearlever warehouse flatseal
+    obsidian podman-desktop GitDesktop ghostty qt6ct qt6ct-kde
+    adw-gtk-theme breeze-icons less xdg-desktop-portal-kde xdg-terminal-exec
   )
   if [[ "$(uname -m)" == x86_64 ]]; then
     required_commands+=(linuxtoys winboat)
@@ -559,8 +599,49 @@ preflight_has_command() {
         return 0
       fi
       ;;
-    vectora)
-      [[ "$OP_SYSTEM" == arch ]] && pacman -Q vectora >/dev/null 2>&1 && return 0
+    dolphin)
+      command -v dolphin >/dev/null 2>&1 || {
+        command -v flatpak >/dev/null 2>&1 &&
+          flatpak list --app --columns=application 2>/dev/null |
+          grep -Fxq org.kde.dolphin
+      }
+      return
+      ;;
+    missioncenter)
+      command -v missioncenter >/dev/null 2>&1 || {
+        command -v flatpak >/dev/null 2>&1 &&
+          flatpak list --app --columns=application 2>/dev/null |
+          grep -Fxq io.missioncenter.MissionCenter
+      }
+      return
+      ;;
+    gearlever|warehouse|flatseal|obsidian|podman-desktop)
+      local flatpak_id
+      case "$name" in
+        gearlever) flatpak_id=it.mijorus.gearlever ;;
+        warehouse) flatpak_id=io.github.flattool.Warehouse ;;
+        flatseal) flatpak_id=com.github.tchx84.Flatseal ;;
+        obsidian) flatpak_id=md.obsidian.Obsidian ;;
+        podman-desktop) flatpak_id=io.podman_desktop.PodmanDesktop ;;
+      esac
+      command -v flatpak >/dev/null 2>&1 &&
+        flatpak list --app --columns=application 2>/dev/null |
+        grep -Fxq "$flatpak_id"
+      return
+      ;;
+    GitDesktop)
+      command -v gitdesktop >/dev/null 2>&1 ||
+        [[ -x "$HOME/.local/opt/gitdesktop/GitDesktop.AppImage" ]]
+      return
+      ;;
+    qt6ct)
+      command -v qt6ct >/dev/null 2>&1 ||
+        pacman -Q qt6ct-kde >/dev/null 2>&1
+      return
+      ;;
+    qt6ct-kde|adw-gtk-theme|breeze-icons|xdg-desktop-portal-kde)
+      pacman -Q "$name" >/dev/null 2>&1
+      return
       ;;
     wvkbd-mobintl)
       [[ "$OP_SYSTEM" == arch ]] && pacman -Q wvkbd >/dev/null 2>&1 && return 0
@@ -717,17 +798,18 @@ install_priority_arch_aur_packages() {
     fi
     if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
       run_install_job "Install AUR $aur_package with Yay" \
-        yay -S --needed --noconfirm "$aur_package"
+        yay -S --needed --answerclean None --answerdiff None \
+        --noconfirm "$aur_package"
     else
       run_install_job "Install AUR $aur_package with Yay" \
-        yay -S --needed "$aur_package"
+        yay -S --needed --answerclean None --answerdiff None "$aur_package"
     fi
   done
 }
 
 install_arch_aur_apps() {
   local aur_package installed=0
-  local -a aur_packages=(chatgpt-desktop claude-desktop wvkbd snapd)
+  local -a aur_packages=(chatgpt-desktop claude-desktop wvkbd snapd qt6ct-kde)
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   if [[ "$(uname -m)" == x86_64 ]]; then
@@ -753,6 +835,7 @@ install_arch_aur_apps() {
         pacman -Q winboat >/dev/null 2>&1 && installed=1
         ;;
       wvkbd) command -v wvkbd-mobintl >/dev/null 2>&1 && installed=1 ;;
+      qt6ct-kde) command -v qt6ct >/dev/null 2>&1 && installed=1 ;;
     esac
     pacman -Q "$aur_package" >/dev/null 2>&1 && installed=1
 
@@ -763,10 +846,11 @@ install_arch_aur_apps() {
 
     if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
       run_install_job "Install Arch AUR app $aur_package" \
-        yay -S --needed --noconfirm "$aur_package"
+        yay -S --needed --answerclean None --answerdiff None \
+        --noconfirm "$aur_package"
     else
       run_install_job "Install Arch AUR app $aur_package" \
-        yay -S --needed "$aur_package"
+        yay -S --needed --answerclean None --answerdiff None "$aur_package"
     fi
   done
 }
@@ -801,17 +885,17 @@ configure_arch_niri_desktop() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
-  run_install_job "Install Min Symbols theme and Arch desktop defaults" \
-    bash "$REPO_DIR/themes/min-symbols/install.sh" --link
-  if ((LAST_INSTALL_JOB_SKIPPED)); then
-    loginfo "Instalação do tema Min Symbols pulada; mantendo o tema atual."
+
+  if command -v noctalia >/dev/null 2>&1; then
+    backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
+      "$HOME/.config/noctalia/config.toml"
+    backup_and_link "$REPO_DIR/desktop/noctalia/preferences.toml" \
+      "$HOME/.config/noctalia/preferences.toml"
   fi
 
   if command -v niri >/dev/null 2>&1 && command -v noctalia >/dev/null 2>&1; then
     backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
       "$HOME/.config/niri/config.kdl"
-    backup_and_link "$REPO_DIR/desktop/niri/noctalia.kdl" \
-      "$HOME/.config/niri/noctalia.kdl"
     backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
       "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
     backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
@@ -850,7 +934,7 @@ configure_arch_niri_desktop() {
       fi
     fi
   else
-    loginfo "Tema Arch Min Symbols aplicado; configurações específicas de Niri/Noctalia preservadas porque ambos não estão instalados."
+    loginfo "Configurações específicas de Niri/Noctalia preservadas porque ambos não estão instalados."
   fi
 
   if systemctl is-active --quiet NetworkManager.service; then
@@ -1047,12 +1131,6 @@ for flatpak_app in "${cosmic_flatpak_apps[@]}"; do
   fi
 done
 
-if command -v gitdesktop >/dev/null 2>&1 ||
-  [[ -x "$HOME/.local/opt/gitdesktop/GitDesktop.AppImage" ]]; then
-  logsuccess "GitDesktop: já instalado"
-else
-  loginfo "GitDesktop: pendente"
-fi
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]]; then
   for deb_package in linuxtoys winboat; do
@@ -1063,12 +1141,6 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
     fi
   done
 fi
-if command -v ghostty >/dev/null 2>&1; then
-  logsuccess "Ghostty: já instalado"
-else
-  loginfo "Ghostty: pendente"
-fi
-
 confirm_installation
 configure_install_interaction
 
@@ -1770,24 +1842,6 @@ install_chatgpt_desktop
 install_arch_aur_apps
 configure_arch_snapd
 
-# Vectora publishes a .deb for Pop!_OS/Ubuntu.
-if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]] &&
-  [[ "$(dpkg --print-architecture)" == amd64 ]]; then
-  if dpkg-query -W -f='${db:Status-Abbrev}' vectora 2>/dev/null | grep -q '^ii'; then
-    logsuccess "Vectora já instalado; pulando."
-  else
-    # shellcheck disable=SC2016 # The child Bash performs the download and install.
-    run_install_job "Install Vectora Desktop" bash -c '
-      set -Eeuo pipefail
-      deb_file=$(mktemp --suffix=.deb /tmp/vectora.XXXXXX)
-      trap '\''rm -f "$deb_file"'\'' EXIT
-      chmod 644 "$deb_file"
-      curl -fL https://services.vectora.company/download/latest/linux-x64.deb -o "$deb_file"
-      sudo apt-get install -y "$deb_file"
-    ' dotfiles-vectora
-  fi
-fi
-
 # GitDesktop's official Linux .deb registers a native desktop application.
 if [[ "$(install_package_manager "$OP_SYSTEM")" == apt ]] &&
   [[ "$(dpkg --print-architecture)" == amd64 ]] &&
@@ -2124,8 +2178,45 @@ bash "$REPO_DIR/scripts/setup_git_hooks"
 
 # Other configurations.
 backup_and_link "$REPO_DIR/tmux/.tmux.conf" "$HOME/.tmux.conf"
-backup_and_link "$REPO_DIR/ghostty" "$HOME/.config/ghostty"
+ghostty_config_dir="$HOME/.config/ghostty"
+if [[ -L "$ghostty_config_dir" ]]; then
+  relative_ghostty_dir=${ghostty_config_dir#"$HOME"/}
+  archived_ghostty_dir="$BACKUP_DIR/$relative_ghostty_dir"
+  mkdir -p "$(dirname "$archived_ghostty_dir")"
+  if [[ -e "$ghostty_config_dir.bak" || -L "$ghostty_config_dir.bak" ]]; then
+    mkdir -p "$(dirname "$archived_ghostty_dir.bak")"
+    mv -- "$ghostty_config_dir.bak" "$archived_ghostty_dir.bak"
+  fi
+  cp -a -- "$ghostty_config_dir" "$ghostty_config_dir.bak"
+  mv -- "$ghostty_config_dir" "$archived_ghostty_dir"
+  mkdir -p "$ghostty_config_dir"
+  loginfo "Backup .bak criado: $ghostty_config_dir.bak"
+fi
+mkdir -p "$ghostty_config_dir/themes"
+backup_and_link "$REPO_DIR/ghostty/config" "$ghostty_config_dir/config"
+backup_and_link "$REPO_DIR/desktop/xdg-terminals.list" \
+  "${XDG_CONFIG_HOME:-$HOME/.config}/xdg-terminals.list"
+for ghostty_theme in "$REPO_DIR"/ghostty/themes/*; do
+  [[ -f "$ghostty_theme" ]] || continue
+  [[ "${ghostty_theme##*/}" == noctalia ]] && continue
+  backup_and_link "$ghostty_theme" "$ghostty_config_dir/themes/${ghostty_theme##*/}"
+done
 backup_and_link "$REPO_DIR/fastfetch" "$HOME/.config/fastfetch"
+
+if [[ "$OP_SYSTEM" == arch ]]; then
+  run_install_job "Install Min Symbols theme and Arch desktop defaults" \
+    bash "$REPO_DIR/themes/min-symbols/install.sh" --link
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Instalação do tema Min Symbols pulada; mantendo o tema atual."
+  elif command -v noctalia >/dev/null 2>&1; then
+    if noctalia msg config-reload >/dev/null 2>&1 &&
+      noctalia msg templates-apply >/dev/null 2>&1; then
+      logsuccess "Templates Min Symbols aplicados pelo Noctalia."
+    else
+      loginfo "Noctalia não está ativo; depois de iniciar a sessão, aplique com: noctalia msg templates-apply"
+    fi
+  fi
+fi
 
 if [[ "$OP_SYSTEM" == nixos ]]; then
   mkdir -p "$HOME/.config/environment.d"

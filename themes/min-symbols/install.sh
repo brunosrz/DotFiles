@@ -103,6 +103,24 @@ backup_and_install() {
   printf 'Instalado: %s\n' "$target"
 }
 
+backup_and_copy() {
+  local source=$1
+  local target=$2
+  [[ -f "$source" ]] || {
+    printf 'Fonte de tema ausente: %s\n' "$source" >&2
+    return 1
+  }
+  mkdir -p "$(dirname -- "$target")"
+  if [[ -f "$target" && ! -L "$target" ]] && cmp -s -- "$source" "$target"; then
+    return 0
+  fi
+  if [[ -e "$target" || -L "$target" ]]; then
+    backup_existing "$target"
+  fi
+  cp -a -- "$source" "$target"
+  printf 'Instalado (cópia local editável): %s\n' "$target"
+}
+
 backup_and_install "$THEME_DIR/symbols" "$ICON_ROOT/.min-symbols"
 backup_and_install "$ICON_ROOT/.min-symbols/linux" "$ICON_ROOT/Symbols"
 backup_and_install "$THEME_DIR/arch/gtk-3.0/settings.ini" \
@@ -160,7 +178,7 @@ if command -v ghostty >/dev/null 2>&1; then
   backup_and_install "$THEME_DIR/min/ghostty/min-dark" \
     "$CONFIG_ROOT/ghostty/themes/min-dark"
   if [[ -f "$ghostty_config" ]] && \
-    grep -Eq '^[[:space:]]*theme[[:space:]]*=[[:space:]]*min-dark([[:space:]]*(#.*)?)?$' "$ghostty_config"; then
+  grep -Eq '^[[:space:]]*theme[[:space:]]*=[[:space:]]*min-dark([[:space:]]*(#.*)?)?$' "$ghostty_config"; then
     :
   else
     mkdir -p "$CONFIG_ROOT/ghostty"
@@ -173,19 +191,155 @@ if command -v ghostty >/dev/null 2>&1; then
       backup_existing "$ghostty_config"
     fi
     mv -- "$temp_config" "$ghostty_config"
-    printf 'Tema Min Dark selecionado no Ghostty.\n'
+    printf 'Min Dark selecionado como tema seguro do Ghostty.\n'
   fi
 fi
 
-if command -v niri >/dev/null 2>&1 && command -v noctalia >/dev/null 2>&1; then
-  backup_and_install "$THEME_DIR/niri-noctalia/config.toml" \
-    "$CONFIG_ROOT/noctalia/config.toml"
+if command -v noctalia >/dev/null 2>&1; then
+  template_config="$THEME_DIR/min/noctalia/min-symbols.toml"
+  if command -v niri >/dev/null 2>&1; then
+    template_config="$THEME_DIR/niri-noctalia/min-symbols.toml"
+  fi
+  backup_and_install "$template_config" \
+    "$CONFIG_ROOT/noctalia/min-symbols.toml"
   backup_and_install "$THEME_DIR/min/noctalia/MinDark.json" \
     "$CONFIG_ROOT/noctalia/palettes/MinDark.json"
-  backup_and_install "$THEME_DIR/niri-noctalia/preferences.toml" \
-    "$CONFIG_ROOT/noctalia/preferences.toml"
+
+  qt6ct_config="$CONFIG_ROOT/qt6ct/qt6ct.conf"
+  mkdir -p "$(dirname -- "$qt6ct_config")"
+  qt6ct_tmp=$(mktemp "$(dirname -- "$qt6ct_config")/qt6ct.conf.XXXXXX")
+  python3 - "$THEME_DIR/arch/qt6ct/qt6ct.conf" "$qt6ct_tmp" <<'PY'
+import os
+import sys
+from pathlib import Path
+
+source, destination = map(Path, sys.argv[1:])
+text = source.read_text().replace("@HOME@", os.environ["HOME"])
+destination.write_text(text)
+PY
+  backup_and_copy "$qt6ct_tmp" "$qt6ct_config"
+  rm -f -- "$qt6ct_tmp"
+
+  if command -v niri >/dev/null 2>&1; then
+    generated_niri_theme="$CONFIG_ROOT/niri/noctalia.kdl"
+    if [[ -L "$generated_niri_theme" ]]; then
+      backup_existing "$generated_niri_theme"
+      cp -a -- "$DOTFILES_ROOT/desktop/niri/noctalia.kdl" "$generated_niri_theme"
+      printf 'Fallback local do tema Niri preparado para o template Noctalia.\n'
+    elif [[ ! -e "$generated_niri_theme" && ! -L "$generated_niri_theme" ]]; then
+      mkdir -p "$(dirname -- "$generated_niri_theme")"
+      cp -a -- "$DOTFILES_ROOT/desktop/niri/noctalia.kdl" "$generated_niri_theme"
+      printf 'Fallback local do tema Niri preparado para o template Noctalia.\n'
+    fi
+  fi
+
+  settings_home="${NOCTALIA_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/noctalia}"
+  settings_file="$settings_home/settings.toml"
+  if [[ -f "$settings_file" ]]; then
+    settings_tmp=$(mktemp "$settings_home/settings.toml.XXXXXX")
+    python3 - "$settings_file" "$settings_tmp" "$template_config" <<'PY'
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+source, destination, template_config = sys.argv[1:]
+text = Path(source).read_text()
+tomllib.loads(text)
+theme_config = tomllib.loads(Path(template_config).read_text())["theme"]
+sections = {
+    "theme": {
+        "source": theme_config["source"],
+        "custom_palette": theme_config["custom_palette"],
+        "mode": theme_config["mode"],
+        "pure_black_dark": theme_config["pure_black_dark"],
+        "sync_color_scheme": theme_config["sync_color_scheme"],
+        "terminal_colors": theme_config["terminal_colors"],
+    },
+    "theme.templates": {
+        "enable_builtin_templates": True,
+        "builtin_ids": theme_config["templates"]["builtin_ids"],
+    },
+}
+
+def render_value(value):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, str):
+        return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    if isinstance(value, list):
+        return "[ " + ", ".join(render_value(item) for item in value) + " ]"
+    raise TypeError(f"Unsupported TOML value: {value!r}")
+
+lines = text.splitlines()
+result = []
+seen = set()
+active_section = None
+skip_value = False
+for line in lines:
+    section_match = re.match(r"^\s*\[([^]]+)\]\s*(?:#.*)?$", line)
+    if section_match:
+        active_section = section_match.group(1)
+        skip_value = False
+        result.append(line)
+        if active_section in sections:
+            seen.add(active_section)
+            result.extend(
+                f"{key} = {render_value(value)}"
+                for key, value in sections[active_section].items()
+            )
+        continue
+    if active_section in sections:
+        key_match = re.match(r"^\s*([A-Za-z0-9_-]+)\s*=", line)
+        if skip_value:
+            if "]" in line:
+                skip_value = False
+            continue
+        if key_match and key_match.group(1) in sections[active_section]:
+            if "[" in line and "]" not in line:
+                skip_value = True
+            continue
+    result.append(line)
+
+missing_sections = [section for section in sections if section not in seen]
+if "theme" in missing_sections and "theme.templates" in seen:
+    insert_at = next(
+        index for index, line in enumerate(result)
+        if re.match(r"^\s*\[theme\.templates\]", line)
+    )
+    theme_block = ["[theme]"] + [
+        f"{key} = {render_value(value)}"
+        for key, value in sections["theme"].items()
+    ] + [""]
+    result[insert_at:insert_at] = theme_block
+    missing_sections.remove("theme")
+for section in missing_sections:
+    if result and result[-1].strip():
+        result.append("")
+    result.append(f"[{section}]")
+    result.extend(
+        f"{key} = {render_value(value)}"
+        for key, value in sections[section].items()
+    )
+Path(destination).write_text("\n".join(result) + "\n")
+tomllib.loads(Path(destination).read_text())
+PY
+    if ! cmp -s -- "$settings_file" "$settings_tmp"; then
+      backup_existing "$settings_file"
+      mv -- "$settings_tmp" "$settings_file"
+      printf 'Templates Noctalia habilitados no estado ativo, com backup .bak.\n'
+    else
+      rm -f -- "$settings_tmp"
+    fi
+  fi
+
+  if command -v niri >/dev/null 2>&1; then
+    printf 'Paleta MinDark e templates Noctalia habilitados para Niri, GTK, Qt/KDE e Ghostty.\n'
+  else
+    printf 'Paleta MinDark e templates Noctalia habilitados para GTK, Qt/KDE e Ghostty.\n'
+  fi
 else
-  printf 'Niri/Noctalia não detectados; configurações específicas foram ignoradas.\n'
+  printf 'Noctalia não detectado; templates dinâmicos foram ignorados.\n'
 fi
 
 printf 'Min Symbols instalado e definido como tema padrão para os componentes disponíveis.\n'

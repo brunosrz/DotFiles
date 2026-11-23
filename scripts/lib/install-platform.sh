@@ -78,6 +78,13 @@ require_new_toolchain_dir() {
   fi
 }
 
+homebrew_formula_installed() {
+  local formula=$1
+  command -v brew >/dev/null 2>&1 || load_brew || return 1
+  HOMEBREW_NO_AUTO_UPDATE=1 brew list --formula 2>/dev/null \
+    | grep -Fxq -- "$formula"
+}
+
 # Alpine normally supplies doas, not sudo. Other platforms keep their existing
 # sudo path, including configure_install_interaction's unattended wrapper.
 run_install_privileged() {
@@ -150,6 +157,7 @@ install_platform_packages() {
   local platform=$1 platforms provider package _option manager
   manager=$(install_package_manager "$platform") || return $?
   local native_packages=() brew_packages=() pacman_options=(-S --needed)
+  local brew_load_attempted=0 brew_loaded=0
   local runtime_only=0
 
   platform_package_installed() {
@@ -173,6 +181,9 @@ install_platform_packages() {
       fi
       # Inspect only host-managed paths, never an inherited Homebrew/toolchain PATH.
       # Formula dependencies remain Homebrew's responsibility.
+      if load_brew; then
+        brew_loaded=1
+      fi
       while read -r platforms provider package _option || [[ -n "$platforms" ]]; do
         [[ -n "$platforms" && "$platforms" != \#* && "$provider" == brew ]] || continue
         case ",$platforms," in
@@ -180,6 +191,8 @@ install_platform_packages() {
             if PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
               type -P "${_option:-$package}" > /dev/null; then
               loginfo "Keeping native ${_option:-$package} (skipping $package)."
+            elif (( brew_loaded )) && homebrew_formula_installed "$package"; then
+              logsuccess "Homebrew $package já instalado; pulando."
             else
               brew_packages+=("$package")
             fi
@@ -219,7 +232,19 @@ install_platform_packages() {
               native_packages+=("$package")
             fi
             ;;
-          brew) brew_packages+=("$package") ;;
+          brew)
+            if (( ! brew_load_attempted )); then
+              brew_load_attempted=1
+              if load_brew; then
+                brew_loaded=1
+              fi
+            fi
+            if (( brew_loaded )) && homebrew_formula_installed "$package"; then
+              logsuccess "Homebrew $package já instalado; pulando."
+            else
+              brew_packages+=("$package")
+            fi
+            ;;
         esac
         ;;
     esac

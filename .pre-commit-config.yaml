@@ -41,6 +41,7 @@ repos:
         entry: shellcheck
         language: system
         args: [-x]
+        exclude: ^zsh/(\.zprofile|\.zshenv)$
         types: [shell]
 
   - repo: local

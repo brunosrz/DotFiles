@@ -24,10 +24,8 @@ unset -f load_local_env
 
 if [[ -o interactive && -t 0 && -t 1 && -z ${SPLASH_SHOWN:-} ]]; then
   SPLASH_SHOWN=1
-  if [[ -r "$DOTFILES_DIR/themes/min-symbols/assets/vectora-hummingbird.txt" ]]; then
-    printf '\e[38;2;127;200;255m'
-    cat "$DOTFILES_DIR/themes/min-symbols/assets/vectora-hummingbird.txt"
-    printf '\e[0m\n'
+  if [[ -r "$DOTFILES_DIR/zsh/splash.txt" ]]; then
+    printf '%b\n\n' "$(< "$DOTFILES_DIR/zsh/splash.txt")"
   fi
 fi
 

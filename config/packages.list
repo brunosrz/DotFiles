@@ -49,7 +49,10 @@ arch native protobuf protoc
 arch native librsvg rsvg-convert
 arch native fuse2
 arch native ghostty
+arch native less
+arch native xdg-terminal-exec
 arch native breeze-icons
+arch native adw-gtk-theme
 arch native onboard
 # Arch workstation base for the chosen Niri + Noctalia session.
 arch native niri
@@ -61,6 +64,7 @@ arch native xwayland-satellite
 arch native xdg-desktop-portal
 arch native xdg-desktop-portal-gtk
 arch native xdg-desktop-portal-gnome
+arch native xdg-desktop-portal-kde
 arch native accountsservice
 arch native gnome-keyring
 arch native networkmanager nmcli
@@ -78,7 +82,6 @@ arch native mesa
 arch native vulkan-intel
 arch native intel-media-driver
 arch native qt6-wayland
-arch native breeze
 arch native github-cli gh
 apt,fedora,arch native aria2
 apt,fedora native autoconf

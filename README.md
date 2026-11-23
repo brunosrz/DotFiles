@@ -16,11 +16,16 @@ portais Wayland, rede, Bluetooth, áudio, bateria, perfis de energia e os
 aplicativos essenciais. O instalador configura o Noctalia Greeter como tela de
 login padrão e desativa o display manager anterior para o próximo boot sem
 encerrar a sessão gráfica atual; configurações anteriores de greetd recebem
-backup. No Niri, tocar Super abre a busca do Noctalia; Super+1…9 inicia Mission
-Center, Vectora, VS Code, GitDesktop, Warehouse, Gear Lever, Dolphin, Flatseal e
-ChatGPT, nessa ordem. Ctrl+Shift+Tab também inicia o Mission Center. A captura
+backup. No Niri, tocar Super abre a busca do Noctalia; Super+1 inicia Dolphin,
+Super+2 o navegador Zen, Super+3 VS Code, Super+4 ChatGPT, Super+5 GitDesktop,
+Super+6 Ghostty e Super+7 Mission Center. Ctrl+Shift+Tab também inicia o
+Mission Center. A captura
 de Super sozinho usa keyd e mantém Super como modificador quando combinado com
-outra tecla. Yay é construído pelo usuário normal a partir do AUR e usado para
+outra tecla. Dolphin é o handler XDG para pastas e o portal KDE abre os
+seletores de arquivo do Niri; `xdg-terminal-exec` e `$TERMINAL` apontam para
+Ghostty. VS Code recebe os MIME types de texto e código, incluindo extensões
+JavaScript modernas como `.mjs`, sem tratar conteúdo de vídeo como código.
+Yay é construído pelo usuário normal a partir do AUR e usado para
 instalar o VS Code oficial; se o AUR for pulado ou Yay não estiver disponível,
 o instalador tenta o Flatpak do VS Code.
 Em todas as distros, Git, VLC, unzip e apps prioritários entram antes das
@@ -67,7 +72,8 @@ Ubuntu x86-64/ARM64, com verificação da chave de assinatura; em Arch, o
 instalador usa o pacote comunitário AUR que reempacota o build Linux oficial.
 ChatGPT Desktop (que reúne ChatGPT e Codex no Linux) também usa pacote AUR em
 Arch. Onboard vem do repositório oficial do Arch e wvkbd do AUR. O instalador
-não baixa nem instala automaticamente o pacote Arch do Vectora.
+não instala Vectora em nenhuma distribuição; se já estiver instalado, apenas
+ajusta o launcher do app para o Wayland.
 Depois da suíte Python, o instalador instala a versão estável mais recente do Go
 quando ainda não estiver presente, configura Rust stable pelo rustup com
 rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com
@@ -86,12 +92,12 @@ do Vectora.
 No Pop!_OS atual, a seleção de aplicativos abrange os Flatpaks Chrome, Minecraft
 Launcher, OBS, Mission Center, CopyQ, Gear Lever, Podman Desktop, Warehouse,
 Flatseal, Obsidian e Dolphin, além do applet COSMIC de status. Entre os apps
-nativos presentes nesta máquina estão VS Code, Firefox, Claude Desktop,
-GitDesktop, Ghostty, LinuxToys, RustDesk, Vectora, ChatGPT/Codex, ArtCraft
-Launcher e seus apps FigCraft, GridCraft, PDFCraft e WordCraft, LibreOffice,
-VLC e Steam. O instalador automatiza os formatos publicados e compatíveis com
-cada distribuição; apps sem build, pacote comunitário ou formato portátil
-compatível continuam manuais.
+nativos já presentes nesta máquina estão VS Code, Firefox, Claude Desktop,
+GitDesktop, Ghostty, LinuxToys, RustDesk, Vectora instalado separadamente,
+ChatGPT/Codex, ArtCraft Launcher e seus apps FigCraft, GridCraft, PDFCraft e
+WordCraft, LibreOffice, VLC e Steam. O instalador automatiza os formatos
+publicados e compatíveis com cada distribuição; apps sem build, pacote
+comunitário ou formato portátil compatível continuam manuais.
 
 Até agora, não encontramos grandes problemas. Isso não garante que o instalador
 funcione na sua máquina.

@@ -1,7 +1,6 @@
 # Copyright (c) 2026 Otávio Miranda
 """Test installer policy without executing install.sh or package managers."""
 
-import json
 import shutil
 import subprocess
 import tempfile
@@ -96,6 +95,21 @@ class InstallPlatformTests(unittest.TestCase):
     self.assertEqual(result.returncode, 0, result.stderr)
     self.assertIn("answer 1 unset unset", result.stdout)
     self.assertIn("existing sudo", result.stdout)
+
+  def test_homebrew_formula_detection_uses_local_installed_formula_list(self):
+    result = self.shell("""
+      set -Eeuo pipefail
+      brew() {
+        [[ "$HOMEBREW_NO_AUTO_UPDATE" == 1 ]] || return 41
+        [[ "$*" == 'list --formula' ]] || return 42
+        printf 'already-installed\\n'
+      }
+      homebrew_formula_installed already-installed && printf 'installed\\n'
+      if homebrew_formula_installed missing; then exit 43; fi
+      printf 'missing\\n'
+    """)
+    self.assertEqual(result.returncode, 0, result.stderr)
+    self.assertEqual(result.stdout.splitlines(), ["installed", "missing"])
 
   def test_expected_subshell_probe_does_not_report_installation_failure(self):
     result = self.run_error_policy("""

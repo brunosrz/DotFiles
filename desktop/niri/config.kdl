@@ -34,6 +34,7 @@ layout {
 
 environment {
     TERMINAL "ghostty"
+    QT_QPA_PLATFORMTHEME "qt6ct"
 }
 
 // Keep the shell supervised and restart it after crashes or OOM events.

@@ -309,13 +309,18 @@ class ZshEnvironmentTests(unittest.TestCase):
             "-dfc",
             f'source "{REPO}/zsh/config/path" {phase}; print -l -- $path',
           ],
-          env={"HOME": "/nonexistent", "PATH": "/example/venv/bin:/usr/local/bin:/usr/bin:/bin"},
+          env={
+            "HOME": "/nonexistent",
+            "PATH": "/example/venv/bin:/usr/local/bin:/usr/bin:/bin",
+          },
           capture_output=True,
           text=True,
           check=True,
         )
         paths = result.stdout.splitlines()
-        self.assertLess(paths.index("/usr/bin"), paths.index("/usr/local/bin"))  def test_lfs_exports_keep_native_tools_ahead_of_brew_dependencies(self):
+        self.assertLess(paths.index("/usr/bin"), paths.index("/usr/local/bin"))
+
+  def test_lfs_exports_keep_native_tools_ahead_of_brew_dependencies(self):
     with tempfile.TemporaryDirectory() as temporary:
       home = Path(temporary)
       (home / "dotfiles").symlink_to(REPO, target_is_directory=True)
