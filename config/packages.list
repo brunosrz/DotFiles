@@ -284,5 +284,3 @@ apt,fedora,arch brew shellcheck
 apt,fedora,arch brew trash-cli
 apt brew vhs
 apt,fedora,arch brew woff2
-
-

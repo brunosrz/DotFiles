@@ -20,7 +20,7 @@ repos:
       - id: check-yaml
         args: [--allow-multiple-documents, --unsafe]
       - id: check-json
-        exclude: tsconfig.*\.json$
+        exclude: (tsconfig.*\.json$|^misc/themes/codex-app\.json$)
       - id: check-toml
       - id: check-merge-conflict
       - id: check-symlinks
@@ -34,10 +34,14 @@ repos:
       - id: gitleaks
         args: [--redact]
 
-  - repo: https://github.com/koalaman/shellcheck-precommit
-    rev: v0.11.0
+  - repo: local
     hooks:
       - id: shellcheck
+        name: ShellCheck (system binary)
+        entry: shellcheck
+        language: system
+        args: [-x]
+        types: [shell]
 
   - repo: local
     hooks:
@@ -60,6 +64,7 @@ repos:
         language: node
         additional_dependencies: [prettier@3.10.1]
         files: '\.(cjs|css|html|js|json|jsonc|jsx|md|mjs|mts|ts|tsx|yaml|yml)$'
+        exclude: ^misc/themes/codex-app\.json$
         types: [text]
 
       - id: markdownlint

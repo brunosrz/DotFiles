@@ -93,4 +93,3 @@ input_path = Path(sys.argv[1])
 output_path = Path(sys.argv[2])
 output_path.write_text(convert_srt_to_tts(input_path), encoding="utf-8")
 PY
-

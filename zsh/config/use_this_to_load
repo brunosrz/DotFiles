@@ -22,12 +22,14 @@ load_local_env() {
 load_local_env
 unset -f load_local_env
 
-# if [[ -z "$SPLASH_SHOWN" ]]; then
-#   export SPLASH_SHOWN=1
-#   # printf "%b\n\n" "$(< "${HOME}/dotfiles/zsh/splash.txt")"
-#   clear ; fastfetch --data "$(printf "%b\n\n" "$(< "${HOME}/dotfiles/zsh/splash.txt")")"
-#   # printf "%b\n\n" "$(cat "${HOME}/dotfiles/zsh/splash.txt")"
-# fi
+if [[ -o interactive && -t 0 && -t 1 && -z ${SPLASH_SHOWN:-} ]]; then
+  SPLASH_SHOWN=1
+  if [[ -r "$DOTFILES_DIR/themes/min-symbols/assets/vectora-hummingbird.txt" ]]; then
+    printf '\e[38;2;127;200;255m'
+    cat "$DOTFILES_DIR/themes/min-symbols/assets/vectora-hummingbird.txt"
+    printf '\e[0m\n'
+  fi
+fi
 
 ZSH_CONFIG_DIR="$DOTFILES_DIR/zsh/config"
 
@@ -38,7 +40,7 @@ ALIASES_CONFIG_FILE="${ZSH_CONFIG_DIR}/aliases"
 
 ZSH_CONFIG_FILES=(
   "$CONFIG_CONFIG_FILE"
-  "$FUNCTIONS_CONFIG_FILE" 
+  "$FUNCTIONS_CONFIG_FILE"
   "$EXPORTS_CONFIG_FILE"
   "$ALIASES_CONFIG_FILE"
 )

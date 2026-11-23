@@ -1,11 +1,1 @@
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g clip-path="url(#clip0_20564_628)">
-<path d="M5.83168 17.5V5.86364H13.5362V7.89205H8.2919V10.6648H13.0249V12.6932H8.2919V17.5H5.83168Z" fill="#14B8A6"/>
-<path d="M20.2726 16.4693L21.7391 7.53064H23.1358L21.6693 16.4693H20.2726ZM16.2703 14.2521L16.5016 12.8555H23.485L23.2537 14.2521H16.2703ZM17.1301 16.4693L18.5966 7.53064H19.9933L18.5268 16.4693H17.1301ZM16.781 11.1445L17.0166 9.74786H24L23.7643 11.1445H16.781Z" fill="#14B8A6"/>
-</g>
-<defs>
-<clipPath id="clip0_20564_628">
-<rect width="24" height="24" fill="white"/>
-</clipPath>
-</defs>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><g fill="#14b8a6" clip-path="url(#a)"><path d="M5.832 17.5V5.864h7.704v2.028H8.292v2.773h4.733v2.028H8.292V17.5zm14.441-1.03 1.466-8.94h1.397l-1.467 8.94zm-4.003-2.218.232-1.397h6.983l-.231 1.397zm.86 2.217 1.467-8.938h1.396l-1.466 8.938zm-.349-5.324.236-1.397H24l-.236 1.397z"/></g><defs><clipPath id="a"><path fill="#fff" d="M0 0h24v24H0z"/></clipPath></defs></svg>

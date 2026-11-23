@@ -3,4 +3,3 @@
 set -euo pipefail
 
 pkill -9 -f '[o]mnivoicetts' > /tmp/kill_omnivoice.log 2>&1 || true
-

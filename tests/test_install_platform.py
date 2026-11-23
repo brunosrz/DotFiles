@@ -489,7 +489,6 @@ class InstallPlatformTests(unittest.TestCase):
       (root / "config/install-platforms.list").write_text("lfs lfs,lebasix linuxbrew\n")
       (root / "config/packages.list").write_text(
         "lfs brew bash\nlfs brew missing-formula missing-command\n"
-
       )
       (root / "missing-command").write_text("#!/bin/sh\nexit 0\n")
       (root / "missing-command").chmod(0o755)
@@ -856,11 +855,7 @@ class InstallPlatformTests(unittest.TestCase):
       root = Path(tmp)
       (root / "config").mkdir()
       (root / "config/packages.list").write_text(
-        "# Fixture catalog\n"
-        "arch,pacman native git\n"
-
-        "arch brew bat\n"
-        "arch brew rtk"
+        "# Fixture catalog\narch,pacman native git\narch brew bat\narch brew rtk"
       )
       shutil.copyfile(
         ROOT / "config/install-platforms.list", root / "config/install-platforms.list"
