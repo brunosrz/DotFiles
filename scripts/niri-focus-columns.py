@@ -1,0 +1,441 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Bruno Soares
+"""Resize the focused Niri column and its adjacent column as a pair."""
+
+from __future__ import annotations
+
+import json
+import os
+import selectors
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from collections import deque
+from pathlib import Path
+from typing import Any, cast
+
+ColumnKey = tuple[int, int]
+NIRI_EXECUTABLE = shutil.which("niri")
+NIRI_NOT_FOUND = "executável niri não encontrado no PATH"
+
+
+def runtime_socket_path() -> Path:
+  runtime_dir = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+  return runtime_dir / "niri-focus-columns.sock"
+
+
+def log(message: str) -> None:
+  print(f"niri-focus-columns: {message}", file=sys.stderr, flush=True)
+
+
+class FocusColumns:
+  def __init__(self) -> None:
+    self.enabled = True
+    self.windows: dict[int, dict[str, Any]] = {}
+    self.focused_id: int | None = None
+    self.compositor_focus_id: int | None = None
+    self.suppressed_focus_ids: deque[int] = deque()
+    self.managed_columns: dict[ColumnKey, int] = {}
+    self.initialized = False
+
+  @staticmethod
+  def column_key(window: dict[str, Any]) -> ColumnKey | None:
+    workspace_id = window.get("workspace_id")
+    position = window.get("layout", {}).get("pos_in_scrolling_layout")
+    if (
+      window.get("is_floating")
+      or not isinstance(workspace_id, int)
+      or not isinstance(position, list)
+      or not position
+      or not isinstance(position[0], int)
+    ):
+      return None
+    return workspace_id, position[0]
+
+  @staticmethod
+  def focus_timestamp(window: dict[str, Any]) -> tuple[int, int]:
+    timestamp = window.get("focus_timestamp")
+    if not isinstance(timestamp, dict):
+      return 0, 0
+    timestamp = cast("dict[str, Any]", timestamp)
+    seconds = timestamp.get("secs", 0)
+    nanoseconds = timestamp.get("nanos", 0)
+    return (
+      seconds if isinstance(seconds, int) else 0,
+      nanoseconds if isinstance(nanoseconds, int) else 0,
+    )
+
+  def focused_from_state(self) -> int | None:
+    for window_id, window in self.windows.items():
+      if window.get("is_focused"):
+        return window_id
+    return None
+
+  def on_event(self, event: dict[str, Any]) -> None:
+    if "WindowsChanged" in event:
+      self.on_windows_changed(event["WindowsChanged"])
+      return
+    if "WindowOpenedOrChanged" in event:
+      self.on_window_changed(event["WindowOpenedOrChanged"].get("window", {}))
+      return
+    if "WindowClosed" in event:
+      self.on_window_closed(event["WindowClosed"].get("id"))
+      return
+    if "WindowFocusChanged" in event:
+      self.on_window_focus_changed(event["WindowFocusChanged"].get("id"))
+
+  def on_windows_changed(self, state: dict[str, Any]) -> None:
+    self.windows = {
+      window["id"]: window
+      for window in state.get("windows", [])
+      if isinstance(window.get("id"), int)
+    }
+    self.sync_managed_columns()
+    if not self.initialized:
+      self.initialized = True
+      self.focused_id = self.focused_from_state()
+      self.compositor_focus_id = self.focused_id
+      self.apply_focus_layout(self.focused_id, None)
+    elif not self.suppressed_focus_ids:
+      state_focus = self.focused_from_state()
+      if state_focus != self.focused_id:
+        self.handle_focus(state_focus)
+
+  def on_window_changed(self, window: dict[str, Any]) -> None:
+    window_id = window.get("id")
+    if not isinstance(window_id, int):
+      return
+    self.windows[window_id] = window
+    self.sync_managed_columns()
+    if (
+      not self.suppressed_focus_ids
+      and window.get("is_focused")
+      and window_id != self.focused_id
+    ):
+      self.handle_focus(window_id)
+
+  def on_window_closed(self, window_id: object) -> None:
+    if not isinstance(window_id, int):
+      return
+    self.windows.pop(window_id, None)
+    self.managed_columns = {
+      key: anchor for key, anchor in self.managed_columns.items() if anchor != window_id
+    }
+
+  def on_window_focus_changed(self, window_id: object) -> None:
+    if self.suppressed_focus_ids and window_id == self.suppressed_focus_ids[0]:
+      self.suppressed_focus_ids.popleft()
+    elif window_id != self.focused_id and (
+      window_id is None or isinstance(window_id, int)
+    ):
+      self.handle_focus(window_id)
+
+  def handle_focus(self, window_id: int | None) -> None:
+    previous_id = self.focused_id
+    self.focused_id = window_id
+    self.compositor_focus_id = window_id
+    if window_id is None:
+      return
+
+    window = self.windows.get(window_id)
+    key = self.column_key(window) if window is not None else None
+    if key is None:
+      return
+    if self.enabled:
+      self.apply_focus_layout(window_id, previous_id)
+    else:
+      self.restore_workspace(key[0], window_id)
+
+  def find_column_window(self, key: ColumnKey) -> int | None:
+    candidates = [
+      (window_id, window)
+      for window_id, window in self.windows.items()
+      if self.column_key(window) == key
+    ]
+    if not candidates:
+      return None
+    return max(candidates, key=lambda item: self.focus_timestamp(item[1]))[0]
+
+  def adjacent_column(
+    self,
+    active_key: ColumnKey,
+    previous_id: int | None,
+  ) -> ColumnKey | None:
+    workspace_id, column_index = active_key
+    previous = self.windows.get(previous_id) if previous_id is not None else None
+    previous_key = self.column_key(previous) if previous is not None else None
+    if (
+      previous_key is not None
+      and previous_key[0] == workspace_id
+      and abs(previous_key[1] - column_index) == 1
+    ):
+      return previous_key
+
+    neighbors = [
+      key
+      for key in self.managed_and_existing_columns(workspace_id)
+      if abs(key[1] - column_index) == 1
+    ]
+    if not neighbors:
+      return None
+    candidates = [(key, self.find_column_window(key)) for key in neighbors]
+    candidates = [(key, window_id) for key, window_id in candidates if window_id]
+    if not candidates:
+      return None
+    return max(
+      candidates,
+      key=lambda item: self.focus_timestamp(self.windows[item[1]]),
+    )[0]
+
+  def managed_and_existing_columns(self, workspace_id: int) -> list[ColumnKey]:
+    keys = {
+      key
+      for window in self.windows.values()
+      if (key := self.column_key(window)) is not None and key[0] == workspace_id
+    }
+    return sorted(keys)
+
+  def sync_managed_columns(self) -> None:
+    updated: dict[ColumnKey, int] = {}
+    for anchor in self.managed_columns.values():
+      window = self.windows.get(anchor)
+      new_key = self.column_key(window) if window is not None else None
+      if new_key is not None:
+        updated[new_key] = anchor
+    self.managed_columns = updated
+
+  def apply_focus_layout(
+    self,
+    window_id: int | None,
+    previous_id: int | None,
+  ) -> None:
+    if window_id is None:
+      return
+    active = self.windows.get(window_id)
+    active_key = self.column_key(active) if active is not None else None
+    if active_key is None:
+      return
+
+    adjacent_key = self.adjacent_column(active_key, previous_id)
+    if adjacent_key is None:
+      return
+
+    pair = {active_key, adjacent_key}
+    self.restore_obsolete_columns(active_key[0], pair, window_id)
+    adjacent_id = self.find_column_window(adjacent_key)
+    if adjacent_id is None:
+      return
+
+    self.set_column_width(adjacent_id, "40%", window_id)
+    self.managed_columns[adjacent_key] = adjacent_id
+    self.set_column_width(window_id, "60%", window_id)
+    self.managed_columns[active_key] = window_id
+
+  def restore_obsolete_columns(
+    self,
+    workspace_id: int,
+    keep: set[ColumnKey],
+    restore_focus_id: int,
+  ) -> None:
+    stale = [
+      key for key in self.managed_columns if key[0] == workspace_id and key not in keep
+    ]
+    for key in stale:
+      anchor = self.find_column_window(key)
+      if anchor is not None:
+        self.set_column_width(anchor, "50%", restore_focus_id)
+      self.managed_columns.pop(key, None)
+
+  def restore_workspace(self, workspace_id: int, restore_focus_id: int) -> None:
+    for key in list(self.managed_columns):
+      if key[0] != workspace_id:
+        continue
+      anchor = self.find_column_window(key)
+      if anchor is not None:
+        self.set_column_width(anchor, "50%", restore_focus_id)
+      self.managed_columns.pop(key, None)
+
+  def set_column_width(self, window_id: int, width: str, restore_id: int) -> None:
+    original_focus = self.compositor_focus_id
+    try:
+      if original_focus != window_id:
+        self.focus_window(window_id)
+      self.run_niri_action("set-column-width", width)
+    except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+      log(f"não consegui ajustar a coluna da janela {window_id}: {error}")
+    finally:
+      if original_focus is not None and original_focus != window_id:
+        try:
+          self.focus_window(restore_id)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+          log(f"não consegui devolver o foco à janela {restore_id}: {error}")
+
+  def focus_window(self, window_id: int) -> None:
+    if self.compositor_focus_id == window_id:
+      return
+    self.suppressed_focus_ids.append(window_id)
+    try:
+      self.run_niri_action("focus-window", "--id", str(window_id))
+    except (OSError, subprocess.SubprocessError, RuntimeError):
+      if self.suppressed_focus_ids and self.suppressed_focus_ids[-1] == window_id:
+        self.suppressed_focus_ids.pop()
+      raise
+    self.compositor_focus_id = window_id
+
+  @staticmethod
+  def run_niri_action(*arguments: str) -> None:
+    if NIRI_EXECUTABLE is None:
+      raise RuntimeError(NIRI_NOT_FOUND)
+    result = subprocess.run(  # noqa: S603
+      [NIRI_EXECUTABLE, "msg", "action", *arguments],
+      check=False,
+      capture_output=True,
+      text=True,
+      timeout=3,
+    )
+    if result.returncode != 0:
+      detail = result.stderr.strip() or result.stdout.strip()
+      raise RuntimeError(detail or f"niri msg terminou com {result.returncode}")
+
+  def toggle(self) -> None:
+    self.enabled = not self.enabled
+    if self.focused_id is None:
+      log("modo " + ("ativado" if self.enabled else "desativado"))
+      return
+    window = self.windows.get(self.focused_id)
+    key = self.column_key(window) if window is not None else None
+    if key is None:
+      log("modo " + ("ativado" if self.enabled else "desativado"))
+      return
+    if self.enabled:
+      self.apply_focus_layout(self.focused_id, None)
+      log("modo 3/5-2/5 ativado")
+    else:
+      self.restore_workspace(key[0], self.focused_id)
+      log("modo 3/5-2/5 desativado; colunas restauradas para metade")
+
+
+def process_control_message(
+  control_socket: socket.socket,
+  controller: FocusColumns,
+) -> None:
+  try:
+    command = control_socket.recv(32)
+  except OSError as error:
+    log(f"erro no comando de controle: {error}")
+    return
+  if command == b"toggle":
+    controller.toggle()
+
+
+def process_event_lines(buffer: bytearray, controller: FocusColumns) -> bytearray:
+  while b"\n" in buffer:
+    line, _, remainder = buffer.partition(b"\n")
+    buffer = bytearray(remainder)
+    if not line:
+      continue
+    try:
+      parsed_event = json.loads(line)
+      if isinstance(parsed_event, dict):
+        controller.on_event(cast("dict[str, Any]", parsed_event))
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+      log(f"evento IPC inválido: {error}")
+  return buffer
+
+
+def run_event_stream(
+  controller: FocusColumns,
+  selector: selectors.BaseSelector,
+  control_socket: socket.socket,
+) -> None:
+  if NIRI_EXECUTABLE is None:
+    raise RuntimeError(NIRI_NOT_FOUND)
+  process = subprocess.Popen(  # noqa: S603
+    [NIRI_EXECUTABLE, "msg", "--json", "event-stream"],
+    stdout=subprocess.PIPE,
+    stderr=subprocess.DEVNULL,
+    bufsize=0,
+  )
+  if process.stdout is None:
+    process.wait()
+    return
+
+  selector.register(process.stdout, selectors.EVENT_READ, "events")
+  buffer = bytearray()
+  try:
+    while process.poll() is None:
+      for key, _ in selector.select(timeout=0.5):
+        if key.data == "control":
+          process_control_message(control_socket, controller)
+          continue
+        chunk = os.read(process.stdout.fileno(), 65536)
+        if chunk:
+          buffer.extend(chunk)
+          buffer = process_event_lines(buffer, controller)
+        else:
+          break
+    process.wait()
+  finally:
+    selector.unregister(process.stdout)
+    process.stdout.close()
+
+
+def run_daemon() -> int:
+  socket_path = runtime_socket_path()
+  control_socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+  try:
+    socket_path.unlink(missing_ok=True)
+    control_socket.bind(str(socket_path))
+    socket_path.chmod(0o600)
+  except OSError as error:
+    log(f"não consegui abrir o socket de controle: {error}")
+    control_socket.close()
+    return 1
+
+  selector = selectors.DefaultSelector()
+  selector.register(control_socket, selectors.EVENT_READ, "control")
+  controller = FocusColumns()
+  try:
+    while True:
+      try:
+        run_event_stream(controller, selector, control_socket)
+      except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+        log(f"fluxo IPC indisponível: {error}")
+      time.sleep(2)
+  except KeyboardInterrupt:
+    return 0
+  finally:
+    selector.close()
+    control_socket.close()
+    socket_path.unlink(missing_ok=True)
+
+
+def toggle_mode() -> int:
+  socket_path = runtime_socket_path()
+  control_socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+  try:
+    control_socket.sendto(b"toggle", str(socket_path))
+  except OSError as error:
+    print(
+      f"Niri focus layout não está ativo ({error}). Entre novamente na sessão Niri.",
+      file=sys.stderr,
+    )
+    return 1
+  finally:
+    control_socket.close()
+  return 0
+
+
+def main() -> int:
+  if sys.argv[1:] == ["--toggle"]:
+    return toggle_mode()
+  if sys.argv[1:]:
+    print(f"Uso: {Path(sys.argv[0]).name} [--toggle]", file=sys.stderr)
+    return 2
+  return run_daemon()
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())

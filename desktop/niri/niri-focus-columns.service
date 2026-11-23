@@ -1,0 +1,9 @@
+[Unit]
+Description=Dynamic focused column sizing for Niri
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=%h/dotfiles/scripts/niri-focus-columns.py
+Restart=on-failure
+RestartSec=2s

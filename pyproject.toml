@@ -43,6 +43,7 @@ include = [
 "scripts/password_generator" = "py314"
 "scripts/termbench" = "py314"
 "scripts/zsh_history_sync.py" = "py314"
+"scripts/niri-focus-columns.py" = "py310"
 # bq evaluates PEP 604 union annotations at runtime.
 "scripts/bq" = "py310"
 
@@ -89,6 +90,7 @@ executionEnvironments = [
   { root = "scripts/termbench", pythonVersion = "3.14" },
   { root = "themes/min-symbols/symbols", pythonVersion = "3.10" },
   { root = "scripts/zsh_history_sync.py", pythonVersion = "3.14" },
+  { root = "scripts/niri-focus-columns.py", pythonVersion = "3.10" },
   { root = "scripts/bq", pythonVersion = "3.10" },
   { root = ".", pythonVersion = "3.9" },
 ]
