@@ -16,7 +16,11 @@ portais Wayland, rede, Bluetooth, áudio, bateria, perfis de energia e os
 aplicativos essenciais. O instalador configura o Noctalia Greeter como tela de
 login padrão e desativa o display manager anterior para o próximo boot sem
 encerrar a sessão gráfica atual; configurações anteriores de greetd recebem
-backup. Yay é construído pelo usuário normal a partir do AUR e usado para
+backup. No Niri, tocar Super abre a busca do Noctalia; Super+1…9 inicia Mission
+Center, Vectora, VS Code, GitDesktop, Warehouse, Gear Lever, Dolphin, Flatseal e
+ChatGPT, nessa ordem. Ctrl+Shift+Tab também inicia o Mission Center. A captura
+de Super sozinho usa keyd e mantém Super como modificador quando combinado com
+outra tecla. Yay é construído pelo usuário normal a partir do AUR e usado para
 instalar o VS Code oficial; se o AUR for pulado ou Yay não estiver disponível,
 o instalador tenta o Flatpak do VS Code.
 Em todas as distros, Git, VLC, unzip e apps prioritários entram antes das

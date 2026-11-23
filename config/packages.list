@@ -53,6 +53,7 @@ arch native onboard
 # Arch workstation base for the chosen Niri + Noctalia session.
 arch native niri
 arch native noctalia
+arch native keyd keyd
 arch native noctalia-greeter noctalia-greeter-session
 arch native greetd
 arch native xwayland-satellite

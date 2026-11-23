@@ -795,6 +795,7 @@ configure_arch_snapd() {
 
 configure_arch_niri_desktop() {
   local display_manager_unit="" greeter_config_existed=0
+  local keyd_config=/etc/keyd/default.conf
   local greetd_config=/etc/greetd/config.toml
   local greeter_config=/var/lib/noctalia-greeter/greeter.toml
   [[ "$OP_SYSTEM" == arch ]] || return 0
@@ -807,6 +808,31 @@ configure_arch_niri_desktop() {
       "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
     backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
       "$HOME/.config/noctalia/config.toml"
+
+    if command -v keyd >/dev/null 2>&1; then
+      if [[ ! -f "$keyd_config" ]] || ! cmp -s "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"; then
+        if [[ -e "$keyd_config" || -L "$keyd_config" ]]; then
+          run_install_job "Back up the current keyd configuration" \
+            sudo cp -a "$keyd_config" "$keyd_config.bak"
+          if (( LAST_INSTALL_JOB_SKIPPED )); then
+            loginfo "Backup do keyd pulado; mantendo o mapeamento atual do teclado."
+            keyd_config=
+          fi
+        fi
+        if [[ -n "$keyd_config" ]]; then
+          run_install_job "Configure Super tap to open the Noctalia launcher" \
+            sudo install -D -m 0644 "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"
+          if (( LAST_INSTALL_JOB_SKIPPED )); then
+            loginfo "Configuração do keyd pulada; mantendo o mapeamento atual do teclado."
+            keyd_config=
+          fi
+        fi
+      fi
+      if [[ -n "$keyd_config" ]]; then
+        run_install_job "Enable the keyd keyboard remapping service" \
+          sudo systemctl enable --now keyd.service
+      fi
+    fi
   else
     loginfo "Niri e Noctalia precisam estar instalados; mantendo suas configurações atuais."
   fi
