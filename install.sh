@@ -801,17 +801,11 @@ configure_arch_niri_desktop() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
-  loginfo "Aplicando o tema Min Symbols base para desktops Arch..."
-  backup_and_link "$REPO_DIR/themes/min-symbols/symbols/linux" \
-    "$HOME/.local/share/icons/Symbols"
-  backup_and_link "$REPO_DIR/themes/min-symbols/arch/gtk-3.0/settings.ini" \
-    "$HOME/.config/gtk-3.0/settings.ini"
-  backup_and_link "$REPO_DIR/themes/min-symbols/arch/gtk-4.0/settings.ini" \
-    "$HOME/.config/gtk-4.0/settings.ini"
-  backup_and_link "$REPO_DIR/themes/min-symbols/arch/kdeglobals" \
-    "$HOME/.config/kdeglobals"
-  backup_and_link "$REPO_DIR/themes/min-symbols/min/kde/MinDark.colors" \
-    "$HOME/.local/share/color-schemes/MinDark.colors"
+  run_install_job "Install Min Symbols theme and Arch desktop defaults" \
+    bash "$REPO_DIR/themes/min-symbols/install.sh" --link
+  if ((LAST_INSTALL_JOB_SKIPPED)); then
+    loginfo "Instalação do tema Min Symbols pulada; mantendo o tema atual."
+  fi
 
   if command -v niri >/dev/null 2>&1 && command -v noctalia >/dev/null 2>&1; then
     backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
@@ -820,12 +814,6 @@ configure_arch_niri_desktop() {
       "$HOME/.config/niri/noctalia.kdl"
     backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
       "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
-    backup_and_link "$REPO_DIR/themes/min-symbols/niri-noctalia/config.toml" \
-      "$HOME/.config/noctalia/config.toml"
-    backup_and_link "$REPO_DIR/themes/min-symbols/min/noctalia/MinDark.json" \
-      "$HOME/.config/noctalia/palettes/MinDark.json"
-    backup_and_link "$REPO_DIR/themes/min-symbols/niri-noctalia/preferences.toml" \
-      "$HOME/.config/noctalia/preferences.toml"
     backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
       "$HOME/.config/systemd/user/noctalia.service"
     backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \

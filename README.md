@@ -133,6 +133,11 @@ preferências específicas de Noctalia só são aplicadas quando Niri e Noctalia
 estão instalados. Fontes, créditos, licenças e instruções estão em
 [`themes/min-symbols`](themes/min-symbols/README.md).
 
+Os hooks de contribuição são configurados na raiz. Instale as dependências de
+desenvolvimento e ative o hook local com `uv sync --locked --group dev` e
+`uv run --locked pre-commit install`. O pre-commit verifica os arquivos staged;
+Prettier e SVGO formatam Markdown/configurações e SVGs automaticamente.
+
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da
 versão. No LFS, instale Flatpak antes de executar o instalador.

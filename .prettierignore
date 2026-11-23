@@ -1,2 +1,4 @@
 # Lazy owns this generated file's serialization; formatting it dirties restores.
 nvim/lazy-lock.json
+themes/min-symbols/symbols/source/icons/**/*.svg
+themes/min-symbols/symbols/linux/**/*.svg

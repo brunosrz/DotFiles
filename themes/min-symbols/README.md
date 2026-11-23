@@ -6,13 +6,28 @@ configura o tema de ícones Freedesktop, preferências escuras de GTK e o esquem
 de cores/ícones KDE. Quando Niri e Noctalia estão instalados, configura também
 a paleta MinDark e as preferências próprias do Noctalia.
 
+## Instalação independente
+
+No Arch Linux, rode este instalador como seu usuário:
+
+```sh
+cd themes/min-symbols
+./install.sh
+```
+
+O instalador copia os ativos e aplica os ajustes genéricos para KDE/Qt, GTK,
+GNOME, Xfce e Ghostty disponíveis na sessão. O fallback de ícones Breeze é
+instalado pelo Pacman se ainda não estiver presente. Se Niri e Noctalia estiverem
+instalados, o instalador também configura a paleta e as preferências específicas
+do Noctalia. Você pode usar `./install.sh --link` para manter as configurações
+ligadas ao checkout atual.
+
 ## Instalação pelo DotFiles
 
-Com o checkout do DotFiles disponível, execute `install.sh`. No Arch, a etapa
-base aplica Min Symbols mesmo sem Niri ou Noctalia. A parte específica do
-Noctalia só é ligada quando `niri` e `noctalia` estão instalados. Arquivos
-existentes nos destinos são preservados em `~/.dotfiles-backups/` e recebem um
-backup `.bak` antes de serem substituídos.
+O instalador principal chama este instalador em modo `--link`, seleciona o tema
+como padrão no Arch e preserva os arquivos existentes em
+`~/.dotfiles-backups/`. Antes de substituir cada arquivo, cria também um backup
+`.bak` no destino.
 
 O tema de ícones fica em `~/.local/share/icons/Symbols`. KDE/Qt (incluindo
 Dolphin) seleciona `Symbols` e `MinDark` por `kdeglobals`; GTK3 e GTK4 leem o
