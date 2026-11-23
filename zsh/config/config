@@ -42,5 +42,7 @@ plugins=(git zsh-autosuggestions zsh-syntax-highlighting)
 
 # Keep terminal titles under the explicit scripts/title command.
 DISABLE_AUTO_TITLE=true
-. "$ZSH/oh-my-zsh.sh"
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+  . "$ZSH/oh-my-zsh.sh"
+fi
 unfunction title 2>/dev/null || true

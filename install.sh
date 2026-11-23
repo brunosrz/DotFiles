@@ -2007,7 +2007,16 @@ else
     current_shell=$(getent passwd "$(id -un)" | cut -d: -f7)
 
     if [[ "$current_shell" != "$zsh_path" ]]; then
-      run_install_privileged "$OP_SYSTEM" chsh -s "$zsh_path" "$(id -un)"
+      if run_install_job "Set Zsh as the default login shell" \
+        run_install_privileged "$OP_SYSTEM" chsh -s "$zsh_path" "$(id -un)"; then
+        if (( LAST_INSTALL_JOB_SKIPPED )); then
+          loginfo "Troca para Zsh pulada; o restante das configurações continuará."
+        else
+          logsuccess "Zsh definido como shell de login."
+        fi
+      else
+        loginfo "Não foi possível definir Zsh como shell de login; o restante das configurações continuará."
+      fi
     fi
   fi
 fi
