@@ -5,8 +5,18 @@ set -Eeuo pipefail
 readonly DISK_UUID="DC70663870661992"
 readonly MOUNT_POINT="/mnt/externo"
 readonly ALIASES_FILE="$HOME/.aliases"
-readonly BEGIN_MARKER="# >>> generated external repository aliases >>>"
-readonly END_MARKER="# <<< generated external repository aliases <<<"
+if command -v xdg-user-dir >/dev/null 2>&1; then
+  DESKTOP_DIR=$(xdg-user-dir DESKTOP)
+elif [[ -d "$HOME/Área de trabalho" ]]; then
+  DESKTOP_DIR="$HOME/Área de trabalho"
+else
+  DESKTOP_DIR="$HOME/Desktop"
+fi
+readonly DESKTOP_DIR
+readonly BEGIN_MARKER="# >>> generated repository aliases >>>"
+readonly END_MARKER="# <<< generated repository aliases <<<"
+readonly LEGACY_BEGIN_MARKER="# >>> generated external repository aliases >>>"
+readonly LEGACY_END_MARKER="# <<< generated external repository aliases <<<"
 
 mounted_uuid=$(findmnt -rn -M "$MOUNT_POINT" -o UUID 2>/dev/null || true)
 if [[ "$mounted_uuid" != "$DISK_UUID" ]]; then
@@ -35,6 +45,16 @@ trap 'rm -f -- "$block_file" "$clean_file" "$new_file"' EXIT
 
 cat > "$block_file" <<EOF
 $BEGIN_MARKER
+
+__goto_repo() {
+  local repo_path=\$1
+  builtin cd -- "\$repo_path" || return 1
+  clear
+  pwd
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git branch --show-current
+  fi
+}
 
 __goto_external_repo() {
   local relative_path=\$1 mounted_uuid
@@ -104,18 +124,47 @@ append_aliases() {
   done
 }
 
+append_desktop_aliases() {
+  local directory name alias_name normalized_name escaped_path alias_body alias_line
+
+  for directory in "$DESKTOP_DIR"/*/; do
+    [[ -d "$directory" ]] || continue
+    name=${directory%/}
+    name=${name##*/}
+    [[ "$name" == .* ]] && continue
+
+    normalized_name=${name//[^[:alnum:]_-]/_}
+    alias_name="to_${normalized_name}"
+    if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
+      alias_name="to_area_de_trabalho_${normalized_name}"
+    fi
+    if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
+      printf 'Nome de alias duplicado após normalização: %s\n' "$alias_name" >&2
+      return 1
+    fi
+    used_aliases[$alias_name]=1
+
+    escaped_path=$(escape_double_quoted "$directory")
+    escaped_path=${escaped_path%/}
+    alias_body="__goto_repo \"$escaped_path\""
+    printf -v alias_line 'alias %s=%q' "$alias_name" "$alias_body"
+    printf '%s\n' "$alias_line" >> "$block_file"
+  done
+}
+
 declare -A used_aliases=()
 append_root_alias to_externo_vectora_repos vectora-repos
 append_root_alias to_externo_worktrees worktrees
 append_aliases vectora-repos
 append_aliases dev
 append_aliases worktrees _worktree
+append_desktop_aliases
 printf '%s\n' "$END_MARKER" >> "$block_file"
 
 if [[ -f "$ALIASES_FILE" ]]; then
-  awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" '
-    $0 == begin { inside = 1; next }
-    $0 == end { inside = 0; next }
+  awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v legacy_begin="$LEGACY_BEGIN_MARKER" -v legacy_end="$LEGACY_END_MARKER" '
+    $0 == begin || $0 == legacy_begin { inside = 1; next }
+    $0 == end || $0 == legacy_end { inside = 0; next }
     !inside && $0 !~ /^alias cvectora=/ { print }
   ' "$ALIASES_FILE" > "$clean_file"
   chmod --reference="$ALIASES_FILE" "$new_file"
@@ -144,5 +193,5 @@ if [[ -e "$ALIASES_FILE" || -L "$ALIASES_FILE" ]]; then
 fi
 mv -- "$new_file" "$ALIASES_FILE"
 
-printf 'Aliases atualizados para as pastas-raiz %s e %s, seus repositórios e %s.\n' \
-  "$drive_mount/vectora-repos" "$drive_mount/worktrees" "$drive_mount/dev"
+printf 'Aliases atualizados para repositórios em %s, %s, %s e na Área de Trabalho (%s).\n' \
+  "$drive_mount/vectora-repos" "$drive_mount/worktrees" "$drive_mount/dev" "$DESKTOP_DIR"

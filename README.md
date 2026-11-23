@@ -127,11 +127,12 @@ gráfica automaticamente.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script
 `scripts/synchosts`. Os destinos existentes são movidos para uma pasta com data
 e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
-Os atalhos `to_externo_*` dos repositórios no SSD são gerados sob demanda, fora do
-`install.sh`: monte o SSD em `/mnt/externo` e execute `refresh_repo_aliases` no
-Zsh. O comando confirma o UUID do volume, atualiza `~/.aliases` e carrega os
-atalhos na sessão atual. O script exige que o volume esteja montado em
-`/mnt/externo`; monte-o com `mount` ou configure esse ponto em `/etc/fstab`.
+Os atalhos `to_externo_*` das pastas no SSD e `to_*` das pastas na Área de
+Trabalho são gerados sob demanda, fora do `install.sh`: monte o SSD em
+`/mnt/externo` e execute `refresh_repo_aliases` no Zsh. O comando confirma o
+UUID do volume, atualiza `~/.aliases` e carrega os atalhos na sessão atual. O
+script exige que o volume esteja montado em `/mnt/externo`; monte-o com `mount`
+ou configure esse ponto em `/etc/fstab`.
 
 No Arch, o instalador aplica o tema `Min Symbols`: paleta Min Dark, ícones
 Symbols no formato Freedesktop, e ajustes genéricos para KDE/Qt e GTK. As
