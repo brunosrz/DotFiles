@@ -8,3 +8,21 @@ niri_overview_type_to_launch_enabled = true
 
 [lockscreen]
 lock_before_suspend = true
+
+[bar.default]
+position = "bottom"
+thickness = 52
+scale = 1.2
+start = ["launcher", "wallpaper", "workspaces", "taskbar"]
+center = []
+end = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "clock", "control-center", "session"]
+
+[dock]
+enabled = false
+
+[widget.taskbar]
+show_running = true
+icon_scale = 1.35
+
+[widget.media]
+peek = true

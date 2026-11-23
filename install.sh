@@ -216,8 +216,16 @@ backup_and_link() {
   if [[ -e "$target" || -L "$target" ]]; then
     local relative_target=${target#"$HOME"/}
     local backup_target="$BACKUP_DIR/$relative_target"
+    local sidecar_backup="$target.bak"
+    local archived_sidecar="$backup_target.bak"
 
     mkdir -p "$(dirname "$backup_target")"
+    if [[ -e "$sidecar_backup" || -L "$sidecar_backup" ]]; then
+      mkdir -p "$(dirname "$archived_sidecar")"
+      mv -- "$sidecar_backup" "$archived_sidecar"
+    fi
+    cp -a -- "$target" "$sidecar_backup"
+    loginfo "Backup .bak criado: $sidecar_backup"
     mv "$target" "$backup_target"
 
     loginfo "Backup criado: $backup_target"
@@ -626,6 +634,17 @@ install_arch_aur_helper() {
     logsuccess "Yay já instalado; pulando."
     return 0
   fi
+
+  if run_install_job "Install Arch AUR build prerequisites" \
+    sudo pacman -Syu --needed git base-devel; then
+    :
+  else
+    return $?
+  fi
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Pré-requisitos do AUR pulados; instalação do Yay também será pulada."
+    return 0
+  fi
   if ! command -v makepkg >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
     loginfo "makepkg ou Git indisponível; pulando a instalação do Yay/AUR."
     return 0
@@ -708,7 +727,7 @@ install_priority_arch_aur_packages() {
 
 install_arch_aur_apps() {
   local aur_package installed=0
-  local -a aur_packages=(chatgpt-desktop claude-desktop wvkbd)
+  local -a aur_packages=(chatgpt-desktop claude-desktop wvkbd snapd)
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   if [[ "$(uname -m)" == x86_64 ]]; then
@@ -752,19 +771,45 @@ install_arch_aur_apps() {
   done
 }
 
+configure_arch_snapd() {
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+  if ! pacman -Q snapd >/dev/null 2>&1; then
+    loginfo "snapd não instalado; pulando ativação do Snap."
+    return 0
+  fi
+
+  run_install_job "Enable Snap socket" sudo systemctl enable --now snapd.socket
+  if (( LAST_INSTALL_JOB_SKIPPED )); then
+    loginfo "Ativação do socket Snap pulada."
+  fi
+
+  if [[ -L /snap ]] && [[ "$(readlink /snap)" == /var/lib/snapd/snap ]]; then
+    logsuccess "Compatibilidade com snaps classic já configurada."
+  elif [[ ! -e /snap && ! -L /snap ]]; then
+    run_install_job "Create classic Snap compatibility path" \
+      sudo ln -s /var/lib/snapd/snap /snap
+  else
+    loginfo "O caminho /snap já existe; preservando-o."
+  fi
+}
+
 configure_arch_niri_desktop() {
   local display_manager_unit="" greeter_config_existed=0
   local greetd_config=/etc/greetd/config.toml
   local greeter_config=/var/lib/noctalia-greeter/greeter.toml
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
-  loginfo "Etapa 1: configurando Niri, Noctalia e serviços do notebook..."
-  backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
-    "$HOME/.config/niri/config.kdl"
-  backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
-    "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
-  backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
-    "$HOME/.config/noctalia/config.toml"
+  loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
+  if command -v niri >/dev/null 2>&1 && command -v noctalia >/dev/null 2>&1; then
+    backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
+      "$HOME/.config/niri/config.kdl"
+    backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
+      "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
+    backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
+      "$HOME/.config/noctalia/config.toml"
+  else
+    loginfo "Niri e Noctalia precisam estar instalados; mantendo suas configurações atuais."
+  fi
 
   if systemctl is-active --quiet NetworkManager.service; then
     logsuccess "NetworkManager já está ativo."
@@ -1731,6 +1776,7 @@ print(asset.get("digest", ""))
 
 install_arch_vectora
 install_arch_aur_apps
+configure_arch_snapd
 
 # Vectora publishes a .deb for Pop!_OS/Ubuntu.
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]] &&

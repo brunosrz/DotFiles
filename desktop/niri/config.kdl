@@ -21,15 +21,19 @@ layout {
 
     focus-ring {
         width 2
-        active-color "#8FD5A9"
-        inactive-color "#386146"
+        active-color "#A6A6A6"
+        inactive-color "#4A4A4A"
     }
 
     border {
         width 1
-        active-color "#8FD5A9"
-        inactive-color "#386146"
+        active-color "#A6A6A6"
+        inactive-color "#4A4A4A"
     }
+}
+
+environment {
+    TERMINAL "ghostty"
 }
 
 spawn-at-startup "noctalia"
@@ -38,7 +42,7 @@ window-rule {
     match app-id="dev.noctalia.Noctalia"
     open-floating true
     default-column-width { fixed 1080; }
-    default-window-height { fixed 920; }
+    default-window-height { proportion 0.9; }
 }
 
 debug {
@@ -47,6 +51,9 @@ debug {
 
 binds {
     Mod+Return { spawn "ghostty"; }
+    Mod+T { spawn "ghostty"; }
+    Mod+E { spawn "dolphin"; }
+    Mod+V { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
     Mod+Space { spawn-sh "noctalia msg panel-toggle launcher"; }
     Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
     Mod+Shift+Comma { spawn-sh "noctalia msg settings-toggle"; }
@@ -54,6 +61,17 @@ binds {
     Alt+Shift+Tab { spawn-sh "noctalia msg window-switcher hold reverse"; }
     Mod+Q { close-window; }
     Mod+Shift+E { quit; }
+
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+
+    Shift+WheelScrollUp cooldown-ms=150 { focus-column-left; }
+    Shift+WheelScrollDown cooldown-ms=150 { focus-column-right; }
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-window-up; }
+    Mod+Down { focus-window-down; }
 
     Mod+H { focus-column-left; }
     Mod+J { focus-window-down; }
