@@ -206,7 +206,7 @@ if command -v noctalia >/dev/null 2>&1; then
     "$CONFIG_ROOT/noctalia/palettes/MinDark.json"
 
   qt6ct_config="$CONFIG_ROOT/qt6ct/qt6ct.conf"
-  mkdir -p "$(dirname -- "$qt6ct_config")"
+  mkdir -p "$(dirname -- "$qt6ct_config")" "$CONFIG_ROOT/qt6ct/colors"
   qt6ct_tmp=$(mktemp "$(dirname -- "$qt6ct_config")/qt6ct.conf.XXXXXX")
   python3 - "$THEME_DIR/arch/qt6ct/qt6ct.conf" "$qt6ct_tmp" <<'PY'
 import os
