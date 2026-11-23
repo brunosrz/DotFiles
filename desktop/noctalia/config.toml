@@ -23,6 +23,15 @@ enabled = false
 [widget.taskbar]
 show_running = true
 icon_scale = 1.35
+pinned = [
+    "org.kde.dolphin",
+    "app.zen_browser.zen",
+    "com.microsoft.VSCode",
+    "chatgpt",
+    "gitdesktop",
+    "com.mitchellh.ghostty",
+    "io.missioncenter.MissionCenter",
+]
 
 [widget.media]
 peek = true

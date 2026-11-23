@@ -85,15 +85,13 @@ binds {
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
 
-    Mod+1 { spawn "flatpak" "run" "io.missioncenter.MissionCenter"; }
-    Mod+2 { spawn "flatpak" "run" "company.vectora.desktop"; }
+    Mod+1 { spawn "dolphin"; }
+    Mod+2 { spawn "flatpak" "run" "app.zen_browser.zen"; }
     Mod+3 { spawn "code"; }
-    Mod+4 { spawn "gtk-launch" "gitdesktop"; }
-    Mod+5 { spawn "flatpak" "run" "io.github.flattool.Warehouse"; }
-    Mod+6 { spawn "flatpak" "run" "it.mijorus.gearlever"; }
-    Mod+7 { spawn "dolphin"; }
-    Mod+8 { spawn "flatpak" "run" "com.github.tchx84.Flatseal"; }
-    Mod+9 { spawn "chatgpt"; }
+    Mod+4 { spawn "chatgpt"; }
+    Mod+5 { spawn "gtk-launch" "gitdesktop"; }
+    Mod+6 { spawn "ghostty"; }
+    Mod+7 { spawn "flatpak" "run" "io.missioncenter.MissionCenter"; }
     Mod+Ctrl+1 { move-column-to-workspace 1; }
     Mod+Ctrl+2 { move-column-to-workspace 2; }
     Mod+Ctrl+3 { move-column-to-workspace 3; }
