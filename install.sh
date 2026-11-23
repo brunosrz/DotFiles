@@ -884,7 +884,7 @@ configure_arch_zram() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   if [[ -f "$target" ]] && cmp -s "$source" "$target"; then
-    logsuccess "zram-generator já está configurado para 8 GiB; mantendo."
+    logsuccess "zram-generator já está configurado para 12 GiB; mantendo."
     return 0
   fi
 
@@ -900,13 +900,13 @@ configure_arch_zram() {
   fi
 
   # shellcheck disable=SC2016 # Paths expand in the privileged child shell.
-  run_install_job "Configure 8 GiB zram on Arch" \
+  run_install_job "Configure 12 GiB zram on Arch" \
     bash -c 'set -e; source=$1; target=$2; temporary="$target.dotfiles-tmp"; sudo install -D -m 0644 "$source" "$temporary"; sudo mv -fT "$temporary" "$target"' \
     dotfiles-zram "$source" "$target"
   if (( LAST_INSTALL_JOB_SKIPPED )); then
     loginfo "Configuração do zram pulada; mantendo o tamanho atual."
   else
-    logsuccess "zram configurado para 8 GiB; reinicie para aplicar."
+    logsuccess "zram configurado para 12 GiB; reinicie para aplicar."
   fi
 }
 
