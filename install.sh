@@ -810,6 +810,8 @@ configure_arch_niri_desktop() {
       "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
     backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
       "$HOME/.config/noctalia/config.toml"
+    backup_and_link "$REPO_DIR/desktop/noctalia/palettes/MinDark.json" \
+      "$HOME/.config/noctalia/palettes/MinDark.json"
     backup_and_link "$REPO_DIR/desktop/noctalia/preferences.toml" \
       "$HOME/.config/noctalia/preferences.toml"
     backup_and_link "$REPO_DIR/desktop/kde/kdeglobals" \

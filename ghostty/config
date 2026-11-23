@@ -1,5 +1,5 @@
 # shellcheck disable=all
-theme = omtheme
+theme = min-dark
 
 # Font
 font-family = "FiraCode Nerd Font"
