@@ -31,13 +31,12 @@ template Ghostty do Noctalia gera `themes/noctalia`, o próprio template ativa a
 versão dinâmica. Assim a configuração não referencia um arquivo ainda ausente.
 
 Para o Dolphin e outros aplicativos KDE/Qt no Niri, o instalador principal
-instala `qt6ct-kde` pelo Yay e define `QT_QPA_PLATFORMTHEME=qt6ct`. O template
-KColorScheme fornece `~/.local/share/color-schemes/noctalia.colors` para o
-Dolphin. Separadamente, o template Qt gera a paleta Qt em
-`~/.config/qt6ct/colors/noctalia.conf`, que é o arquivo apontado pelo qt6ct.
-Manter esses dois formatos separados evita que o Dolphin combine fundo escuro
-com texto preto. O estilo Fusion evita depender do pacote `breeze` e seus
-componentes adicionais.
+instala `qt6ct-kde` pelo Yay e define `QT_QPA_PLATFORMTHEME=qt6ct`. Para o
+Dolphin, o qt6ct seleciona o esquema `noctalia (KColorScheme)` gerado em
+`~/.local/share/color-schemes/noctalia.colors`; a paleta Qt comum em
+`~/.config/qt6ct/colors/noctalia.conf` não fornece o esquema KDE necessário
+para as cores da lista de arquivos. O estilo Fusion evita depender do pacote
+`breeze` e seus componentes adicionais.
 
 ## Instalação pelo DotFiles
 
