@@ -62,9 +62,8 @@ Claude Desktop (beta) é instalado pelo repositório APT oficial em Pop!_OS e
 Ubuntu x86-64/ARM64, com verificação da chave de assinatura; em Arch, o
 instalador usa o pacote comunitário AUR que reempacota o build Linux oficial.
 ChatGPT Desktop (que reúne ChatGPT e Codex no Linux) também usa pacote AUR em
-Arch. Vectora é instalado pelo `.pacman` publicado na release oficial do GitHub,
-com verificação do SHA-256 informado pela API da release. Onboard vem do
-repositório oficial do Arch e wvkbd do AUR.
+Arch. Onboard vem do repositório oficial do Arch e wvkbd do AUR. O instalador
+não baixa nem instala automaticamente o pacote Arch do Vectora.
 Depois da suíte Python, o instalador instala a versão estável mais recente do Go
 quando ainda não estiver presente, configura Rust stable pelo rustup com
 rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com

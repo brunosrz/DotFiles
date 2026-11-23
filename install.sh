@@ -1725,56 +1725,6 @@ install_chatgpt_desktop() {
 
 install_chatgpt_desktop
 
-# Vectora publishes Arch packages in its GitHub releases. Select the package
-# matching the machine architecture and verify its published SHA-256 digest.
-install_arch_vectora() {
-  local arch_suffix
-  [[ "$OP_SYSTEM" == arch ]] || return 0
-
-  if preflight_has_command vectora; then
-    logsuccess "Vectora já instalado; pulando."
-    return 0
-  fi
-
-  case "$(uname -m)" in
-    x86_64) arch_suffix=linux-x64.pacman ;;
-    aarch64) arch_suffix=linux-aarch64.pacman ;;
-    *) loginfo "Vectora não publica pacote Pacman para $(uname -m); pulando."; return 0 ;;
-  esac
-
-  # shellcheck disable=SC2016 # The child Bash downloads and installs the release package.
-  run_install_job "Install Vectora from its official Arch release" bash -c '
-    set -Eeuo pipefail
-    release_file=$(mktemp /tmp/vectora-release.XXXXXX)
-    package_file=$(mktemp --suffix=.pacman /tmp/vectora.XXXXXX)
-    trap '\''rm -f -- "$release_file" "$package_file"'\'' EXIT
-    curl -fsSL https://api.github.com/repos/vectora-company/vectora/releases/latest \
-      -H "Accept: application/vnd.github+json" \
-      -H "User-Agent: dotfiles-installer" -o "$release_file"
-    mapfile -t asset_info < <(python3 -c '\''
-import json, sys
-release = json.load(open(sys.argv[1], encoding="utf-8"))
-asset = next((item for item in release["assets"] if item["name"].endswith(sys.argv[2])), None)
-if asset is None:
-    raise SystemExit("Vectora release has no matching Arch package")
-print(asset["browser_download_url"])
-print(asset.get("digest", ""))
-'\'' "$release_file" "$1")
-    asset_url=${asset_info[0]:-}
-    asset_digest=${asset_info[1]#sha256:}
-    [[ -n "$asset_url" && "$asset_digest" =~ ^[[:xdigit:]]{64}$ ]] || {
-      printf "Vectora Arch package URL or SHA-256 digest is missing.\\n" >&2
-      exit 1
-    }
-    curl -fL "$asset_url" -o "$package_file"
-    printf "%s  %s\\n" "$asset_digest" "$package_file" | sha256sum --check -
-    pacman_options=(-U --needed)
-    [[ "${OM_INSTALL_ASSUME_YES:-0}" != 1 ]] || pacman_options+=(--noconfirm)
-    sudo pacman "${pacman_options[@]}" "$package_file"
-  ' dotfiles-vectora "$arch_suffix"
-}
-
-install_arch_vectora
 install_arch_aur_apps
 configure_arch_snapd
 
