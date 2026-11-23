@@ -27,7 +27,7 @@ alias brewcheck='brew leaves | sort'
 
 # Regenerate shortcuts for repositories on the removable SSD and load them in
 # this shell immediately. The standalone generator resolves the mount by UUID,
-# so this works with Arch's /run/media mountpoints as well as Pop!_OS paths.
+# and requires the SSD to be mounted at /mnt/externo.
 refresh_repo_aliases() {
   if [ ! -r "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/refresh-repo-aliases" ]; then
     printf 'Gerador de aliases não encontrado: %s\n' \
