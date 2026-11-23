@@ -86,9 +86,9 @@ append_aliases() {
     [[ "$name" == .* ]] && continue
 
     normalized_name=${name//[^[:alnum:]_-]/_}
-    alias_name="to_${normalized_name}${alias_suffix}"
+    alias_name="to_externo_${normalized_name}${alias_suffix}"
     if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
-      alias_name="to_${collection//\//_}_${normalized_name}${alias_suffix}"
+      alias_name="to_externo_${collection//\//_}_${normalized_name}${alias_suffix}"
     fi
     if [[ -n "${used_aliases[$alias_name]:-}" ]]; then
       printf 'Nome de alias duplicado após normalização: %s\n' "$alias_name" >&2
@@ -105,8 +105,8 @@ append_aliases() {
 }
 
 declare -A used_aliases=()
-append_root_alias to_vectora_repos vectora-repos
-append_root_alias to_worktrees worktrees
+append_root_alias to_externo_vectora_repos vectora-repos
+append_root_alias to_externo_worktrees worktrees
 append_aliases vectora-repos
 append_aliases dev
 append_aliases worktrees _worktree
@@ -129,6 +129,19 @@ if [[ -s "$new_file" ]]; then
   printf '\n' >> "$new_file"
 fi
 cat "$block_file" >> "$new_file"
+
+if [[ -f "$ALIASES_FILE" ]] && cmp -s -- "$new_file" "$ALIASES_FILE"; then
+  printf 'Aliases externos já estão atualizados em %s.\n' "$ALIASES_FILE"
+  exit 0
+fi
+
+if [[ -e "$ALIASES_FILE" || -L "$ALIASES_FILE" ]]; then
+  backup_file="$ALIASES_FILE.bak"
+  if [[ -e "$backup_file" || -L "$backup_file" ]]; then
+    backup_file="$ALIASES_FILE.bak.$(date '+%Y%m%d-%H%M%S')"
+  fi
+  cp -a -- "$ALIASES_FILE" "$backup_file"
+fi
 mv -- "$new_file" "$ALIASES_FILE"
 
 printf 'Aliases atualizados para as pastas-raiz %s e %s, seus repositórios e %s.\n' \
