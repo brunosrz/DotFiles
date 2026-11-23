@@ -62,9 +62,9 @@ binds {
     Mod+Q { close-window; }
     Mod+Shift+E { quit; }
 
-    Print { screenshot; }
-    Ctrl+Print { screenshot-screen; }
-    Alt+Print { screenshot-window; }
+    Print { spawn-sh "noctalia msg screenshot-region"; }
+    Ctrl+Print { spawn-sh "noctalia msg screenshot-fullscreen"; }
+    Alt+Print { spawn-sh "noctalia msg screenshot-window"; }
 
     Shift+WheelScrollUp cooldown-ms=150 { focus-column-left; }
     Shift+WheelScrollDown cooldown-ms=150 { focus-column-right; }
