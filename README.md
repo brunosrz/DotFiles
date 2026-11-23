@@ -127,6 +127,11 @@ Zsh. O comando confirma o UUID do volume, atualiza `~/.aliases` e carrega os
 atalhos na sessão atual. O script exige que o volume esteja montado em
 `/mnt/externo`; monte-o com `mount` ou configure esse ponto em `/etc/fstab`.
 
+No Arch com Niri e Noctalia, o instalador também configura o Dolphin com a
+paleta KDE `MinDark`, baseada nas cores neutras do Min Dark do VS Code. As cores
+personalizadas do Niri e a paleta escura do Noctalia ficam versionadas no
+repositório junto das configurações da barra.
+
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da
 versão. No LFS, instale Flatpak antes de executar o instalador.

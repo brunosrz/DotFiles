@@ -77,6 +77,7 @@ arch native mesa
 arch native vulkan-intel
 arch native intel-media-driver
 arch native qt6-wayland
+arch native breeze
 arch native github-cli gh
 apt,fedora,arch native aria2
 apt,fedora native autoconf

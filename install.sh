@@ -804,10 +804,18 @@ configure_arch_niri_desktop() {
   if command -v niri >/dev/null 2>&1 && command -v noctalia >/dev/null 2>&1; then
     backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
       "$HOME/.config/niri/config.kdl"
+    backup_and_link "$REPO_DIR/desktop/niri/noctalia.kdl" \
+      "$HOME/.config/niri/noctalia.kdl"
     backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
       "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
     backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
       "$HOME/.config/noctalia/config.toml"
+    backup_and_link "$REPO_DIR/desktop/noctalia/preferences.toml" \
+      "$HOME/.config/noctalia/preferences.toml"
+    backup_and_link "$REPO_DIR/desktop/kde/kdeglobals" \
+      "$HOME/.config/kdeglobals"
+    backup_and_link "$REPO_DIR/desktop/kde/color-schemes/MinDark.colors" \
+      "$HOME/.local/share/color-schemes/MinDark.colors"
     backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
       "$HOME/.config/systemd/user/noctalia.service"
     backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \
