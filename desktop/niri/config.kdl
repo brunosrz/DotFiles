@@ -38,7 +38,7 @@ environment {
 }
 
 // Keep the shell supervised and restart it after crashes or OOM events.
-spawn-at-startup "sh" "-lc" "systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE NIRI_SOCKET && systemctl --user restart noctalia.service"
+spawn-at-startup "sh" "-lc" "export QT_QPA_PLATFORMTHEME=qt6ct && systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE NIRI_SOCKET QT_QPA_PLATFORMTHEME && dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME && systemctl --user restart noctalia.service"
 
 window-rule {
     match app-id="dev.noctalia.Noctalia"

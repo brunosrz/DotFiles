@@ -35,7 +35,9 @@ instala `qt6ct-kde` pelo Yay e define `QT_QPA_PLATFORMTHEME=qt6ct`. Para o
 Dolphin, o qt6ct seleciona o esquema `noctalia (KColorScheme)` gerado em
 `~/.local/share/color-schemes/noctalia.colors`; a paleta Qt comum em
 `~/.config/qt6ct/colors/noctalia.conf` não fornece o esquema KDE necessário
-para as cores da lista de arquivos. O estilo Fusion evita depender do pacote
+para as cores da lista de arquivos. O instalador também mantém a escolha de
+esquema por janela do Dolphin sincronizada com a paleta Noctalia global. O
+estilo Fusion evita depender do pacote
 `breeze` e seus componentes adicionais.
 
 ## Instalação pelo DotFiles

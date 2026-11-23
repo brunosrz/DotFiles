@@ -239,6 +239,26 @@ PY
   backup_and_copy "$qt6ct_tmp" "$qt6ct_config"
   rm -f -- "$qt6ct_tmp"
 
+  if command -v kwriteconfig6 >/dev/null 2>&1; then
+    dolphin_config="$CONFIG_ROOT/dolphinrc"
+    dolphin_scheme=$(kreadconfig6 --file "$dolphin_config" \
+      --group UiSettings --key ColorScheme 2>/dev/null || true)
+    if [[ "$dolphin_scheme" != noctalia ]]; then
+      if [[ -e "$dolphin_config" || -L "$dolphin_config" ]]; then
+        dolphin_backup="$dolphin_config.bak"
+        if [[ -e "$dolphin_backup" || -L "$dolphin_backup" ]]; then
+          archived_backup="$BACKUP_ROOT/${dolphin_config#"$HOME"/}.bak"
+          mkdir -p "$(dirname -- "$archived_backup")"
+          mv -- "$dolphin_backup" "$archived_backup"
+        fi
+        cp -L -- "$dolphin_config" "$dolphin_backup"
+      fi
+      kwriteconfig6 --file "$dolphin_config" --group UiSettings \
+        --key ColorScheme noctalia --notify
+      printf 'Esquema do Dolphin sincronizado com Noctalia.\n'
+    fi
+  fi
+
   if command -v niri >/dev/null 2>&1; then
     generated_niri_theme="$CONFIG_ROOT/niri/noctalia.kdl"
     if [[ -L "$generated_niri_theme" ]]; then
