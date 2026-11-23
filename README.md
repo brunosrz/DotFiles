@@ -25,6 +25,8 @@ outra tecla. Dolphin é o handler XDG para pastas e o portal KDE abre os
 seletores de arquivo do Niri; `xdg-terminal-exec` e `$TERMINAL` apontam para
 Ghostty. VS Code recebe os MIME types de texto e código, incluindo extensões
 JavaScript modernas como `.mjs`, sem tratar conteúdo de vídeo como código.
+No Arch, o launcher do Ghostty ativa suporte a teclas mortas do GTK no Wayland,
+sem alterar o método de entrada dos demais aplicativos.
 Yay é construído pelo usuário normal a partir do AUR e usado para
 instalar o VS Code oficial; se o AUR for pulado ou Yay não estiver disponível,
 o instalador tenta o Flatpak do VS Code.

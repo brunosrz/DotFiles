@@ -2229,6 +2229,9 @@ if [[ -L "$ghostty_config_dir" ]]; then
 fi
 mkdir -p "$ghostty_config_dir/themes"
 backup_and_link "$REPO_DIR/ghostty/config" "$ghostty_config_dir/config"
+if [[ "$OP_SYSTEM" == arch && -x /usr/bin/ghostty ]]; then
+  backup_and_link "$REPO_DIR/ghostty/launcher" "$HOME/.local/bin/ghostty"
+fi
 backup_and_link "$REPO_DIR/desktop/xdg-terminals.list" \
   "${XDG_CONFIG_HOME:-$HOME/.config}/xdg-terminals.list"
 for ghostty_theme in "$REPO_DIR"/ghostty/themes/*; do
