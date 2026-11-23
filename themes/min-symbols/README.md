@@ -71,8 +71,10 @@ tema não fornece continuam vindo dos temas herdados.
 ## Organização
 
 - `min/`: paleta Noctalia MinDark e tema Ghostty de fallback.
-- `assets/vectora-hummingbird.txt`: símbolo do Vectora em blocos coloridos para
-  o splash do Zsh.
+- `assets/vectora-hummingbird.svg`: recorte do beija-flor do ícone oficial do
+  Vectora, sem o círculo de fundo.
+- `assets/vectora-hummingbird.txt`: renderização em blocos coloridos e com
+  fundo transparente para o splash do Zsh.
 - `symbols/`: ativos e mapa do VS Code, licença Symbols e saída Freedesktop.
 - `arch/`: preferências genéricas de KDE/Qt e GTK para Arch.
 - `niri-noctalia/`: seleção de templates com suporte específico a Niri.
