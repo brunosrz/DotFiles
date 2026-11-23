@@ -49,16 +49,23 @@ arch native protobuf protoc
 arch native librsvg rsvg-convert
 arch native fuse2
 arch native ghostty
+arch native less
+arch native xdg-terminal-exec
+arch native zram-generator
+arch native breeze-icons
+arch native adw-gtk-theme
 arch native onboard
 # Arch workstation base for the chosen Niri + Noctalia session.
 arch native niri
 arch native noctalia
+arch native keyd keyd
 arch native noctalia-greeter noctalia-greeter-session
 arch native greetd
 arch native xwayland-satellite
 arch native xdg-desktop-portal
 arch native xdg-desktop-portal-gtk
 arch native xdg-desktop-portal-gnome
+arch native xdg-desktop-portal-kde
 arch native accountsservice
 arch native gnome-keyring
 arch native networkmanager nmcli
@@ -122,6 +129,7 @@ apt native libssl-dev
 apt,fedora native libtool
 apt native libtool-bin
 arch native libxcrypt
+arch native libxcrypt-compat
 apt,fedora,arch native llvm
 apt native locales
 apt native lm-sensors
@@ -280,5 +288,3 @@ apt,fedora,arch brew shellcheck
 apt,fedora,arch brew trash-cli
 apt brew vhs
 apt,fedora,arch brew woff2
-
-

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+launcher=${1:-"$HOME/.local/share/applications/company.vectora.vectora.dev.desktop"}
+mount_point=${2:-/mnt/externo}
+if [[ ! -f "$launcher" ]]; then
+  printf 'Atalho de desenvolvimento do Vectora não encontrado: %s\n' "$launcher" >&2
+  exit 0
+fi
+
+temporary_file=$(mktemp "${launcher}.XXXXXX")
+trap 'rm -f -- "$temporary_file"' EXIT
+
+python3 - "$launcher" "$mount_point" > "$temporary_file" <<'PY'
+import os
+import shlex
+import sys
+
+path = sys.argv[1]
+mount_point = sys.argv[2]
+with open(path, encoding="utf-8") as launcher_file:
+    lines = launcher_file.readlines()
+
+def relocate_external_path(value: str) -> str:
+    marker = "/externo/"
+    if marker not in value:
+        return value
+    relative_path = value.split(marker, 1)[1]
+    candidate = os.path.join(mount_point, relative_path)
+    return candidate if os.path.exists(candidate) else value
+
+for index, line in enumerate(lines):
+    if line.startswith("Exec="):
+        arguments = shlex.split(line.removeprefix("Exec="), posix=True)
+        if not arguments or "electron" not in arguments[0].lower():
+            raise SystemExit(f"Exec do Vectora não aponta para Electron: {path}")
+        arguments = [relocate_external_path(argument) for argument in arguments]
+        if "--ozone-platform=wayland" not in arguments:
+            arguments.insert(1, "--ozone-platform=wayland")
+        lines[index] = "Exec=" + shlex.join(arguments) + "\n"
+    elif line.startswith("Icon="):
+        icon = line.removeprefix("Icon=").rstrip("\n")
+        lines[index] = "Icon=" + relocate_external_path(icon) + "\n"
+
+sys.stdout.writelines(lines)
+PY
+
+if cmp -s -- "$launcher" "$temporary_file"; then
+  exit 0
+fi
+
+if [[ -e "$launcher.bak" || -L "$launcher.bak" ]]; then
+  archive_dir="$HOME/.dotfiles-backups/$(date +%Y%m%d-%H%M%S)/local-applications"
+  mkdir -p "$archive_dir"
+  mv -- "$launcher.bak" "$archive_dir/$(basename "$launcher").bak"
+fi
+cp -a -- "$launcher" "$launcher.bak"
+chmod --reference="$launcher" "$temporary_file"
+mv -- "$temporary_file" "$launcher"
+trap - EXIT
+printf 'Vectora configurado para iniciar com Wayland: %s\n' "$launcher"

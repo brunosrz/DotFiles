@@ -1,0 +1,85 @@
+default_language_version:
+  python: python3
+  node: "26.13.0"
+
+default_stages: [pre-commit]
+minimum_pre_commit_version: 4.0.0
+
+repos:
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.11.27
+    hooks:
+      - id: uv-lock
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: [--allow-multiple-documents, --unsafe]
+      - id: check-json
+        exclude: (tsconfig.*\.json$|^misc/themes/codex-app\.json$)
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-symlinks
+      - id: check-added-large-files
+        args: [--maxkb=5000]
+      - id: detect-private-key
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        args: [--redact]
+
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: ShellCheck (system binary)
+        entry: shellcheck
+        language: system
+        args: [-x]
+        exclude: ^zsh/(\.zprofile|\.zshenv)$
+        types: [shell]
+
+  - repo: local
+    hooks:
+      - id: ruff
+        name: Ruff lint
+        entry: uv run --locked ruff check --fix --select I
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: Ruff format
+        entry: uv run --locked ruff format
+        language: system
+        types: [python]
+
+  - repo: local
+    hooks:
+      - id: prettier
+        name: Prettier (Markdown, JSON, YAML, CSS, JS/TS)
+        entry: prettier --write
+        language: node
+        additional_dependencies: [prettier@3.10.1]
+        files: '\.(cjs|css|html|js|json|jsonc|jsx|md|mjs|mts|ts|tsx|yaml|yml)$'
+        exclude: ^misc/themes/codex-app\.json$
+        types: [text]
+
+      - id: markdownlint
+        name: Markdownlint
+        entry: markdownlint-cli2
+        language: node
+        additional_dependencies: [markdownlint-cli2@0.24.2]
+        files: \.md$
+        types: [text]
+
+      - id: svgo
+        name: SVGO
+        entry: svgo --multipass --quiet --final-newline --eol lf
+        language: node
+        additional_dependencies: [svgo@4.1.0]
+        files: \.svg$
+        types: [text]

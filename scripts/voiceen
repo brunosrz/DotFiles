@@ -34,4 +34,3 @@ cat | ./scripts/female-en \
   --instruct "male, middle-aged, moderate pitch, british accent" \
   "$@" > /tmp/voicept.log 2>&1 <<< "$TEXT"
 )
-

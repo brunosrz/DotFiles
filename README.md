@@ -16,7 +16,18 @@ portais Wayland, rede, Bluetooth, áudio, bateria, perfis de energia e os
 aplicativos essenciais. O instalador configura o Noctalia Greeter como tela de
 login padrão e desativa o display manager anterior para o próximo boot sem
 encerrar a sessão gráfica atual; configurações anteriores de greetd recebem
-backup. Yay é construído pelo usuário normal a partir do AUR e usado para
+backup. No Niri, tocar Super abre a busca do Noctalia; Super+1 inicia Dolphin,
+Super+2 o navegador Zen, Super+3 VS Code, Super+4 ChatGPT, Super+5 GitDesktop,
+Super+6 Ghostty e Super+7 Mission Center. Ctrl+Shift+Tab também inicia o
+Mission Center. A captura
+de Super sozinho usa keyd e mantém Super como modificador quando combinado com
+outra tecla. Dolphin é o handler XDG para pastas e o portal KDE abre os
+seletores de arquivo do Niri; `xdg-terminal-exec` e `$TERMINAL` apontam para
+Ghostty. VS Code recebe os MIME types de texto e código, incluindo extensões
+JavaScript modernas como `.mjs`, sem tratar conteúdo de vídeo como código.
+No Arch, o launcher do Ghostty ativa suporte a teclas mortas do GTK no Wayland,
+sem alterar o método de entrada dos demais aplicativos.
+Yay é construído pelo usuário normal a partir do AUR e usado para
 instalar o VS Code oficial; se o AUR for pulado ou Yay não estiver disponível,
 o instalador tenta o Flatpak do VS Code.
 Em todas as distros, Git, VLC, unzip e apps prioritários entram antes das
@@ -62,9 +73,9 @@ Claude Desktop (beta) é instalado pelo repositório APT oficial em Pop!_OS e
 Ubuntu x86-64/ARM64, com verificação da chave de assinatura; em Arch, o
 instalador usa o pacote comunitário AUR que reempacota o build Linux oficial.
 ChatGPT Desktop (que reúne ChatGPT e Codex no Linux) também usa pacote AUR em
-Arch. Vectora é instalado pelo `.pacman` publicado na release oficial do GitHub,
-com verificação do SHA-256 informado pela API da release. Onboard vem do
-repositório oficial do Arch e wvkbd do AUR.
+Arch. Onboard vem do repositório oficial do Arch e wvkbd do AUR. O instalador
+não instala Vectora em nenhuma distribuição; se já estiver instalado, apenas
+ajusta o launcher do app para o Wayland.
 Depois da suíte Python, o instalador instala a versão estável mais recente do Go
 quando ainda não estiver presente, configura Rust stable pelo rustup com
 rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com
@@ -76,17 +87,19 @@ e se aplicam às distribuições Linux compatíveis. Os IDs das distribuições 
 gerenciadores de pacotes estão em
 [`config/install-platforms.list`](config/install-platforms.list); incluir outra
 distro que use um gerenciador já suportado não exige uma nova ramificação no
-código de detecção.
+código de detecção. No Arch, o instalador inclui `libxcrypt-compat`, necessário
+para o FPM do electron-builder encontrar `libcrypt.so.1` ao gerar o pacote `.deb`
+do Vectora.
 
 No Pop!_OS atual, a seleção de aplicativos abrange os Flatpaks Chrome, Minecraft
 Launcher, OBS, Mission Center, CopyQ, Gear Lever, Podman Desktop, Warehouse,
 Flatseal, Obsidian e Dolphin, além do applet COSMIC de status. Entre os apps
-nativos presentes nesta máquina estão VS Code, Firefox, Claude Desktop,
-GitDesktop, Ghostty, LinuxToys, RustDesk, Vectora, ChatGPT/Codex, ArtCraft
-Launcher e seus apps FigCraft, GridCraft, PDFCraft e WordCraft, LibreOffice,
-VLC e Steam. O instalador automatiza os formatos publicados e compatíveis com
-cada distribuição; apps sem build, pacote comunitário ou formato portátil
-compatível continuam manuais.
+nativos já presentes nesta máquina estão VS Code, Firefox, Claude Desktop,
+GitDesktop, Ghostty, LinuxToys, RustDesk, Vectora instalado separadamente,
+ChatGPT/Codex, ArtCraft Launcher e seus apps FigCraft, GridCraft, PDFCraft e
+WordCraft, LibreOffice, VLC e Steam. O instalador automatiza os formatos
+publicados e compatíveis com cada distribuição; apps sem build, pacote
+comunitário ou formato portátil compatível continuam manuais.
 
 Até agora, não encontramos grandes problemas. Isso não garante que o instalador
 funcione na sua máquina.
@@ -116,10 +129,23 @@ gráfica automaticamente.
 As configurações pessoais dos hosts são gerenciadas separadamente pelo script
 `scripts/synchosts`. Os destinos existentes são movidos para uma pasta com data
 e hora em `~/.dotfiles-backups/`, mas mantenha também seu próprio backup.
-Os atalhos `to_*` dos repositórios no SSD são gerados sob demanda, fora do
-`install.sh`: monte o SSD e execute `refresh_repo_aliases` no Zsh. O comando
-atualiza `~/.aliases` pelo UUID do volume e carrega os aliases na sessão atual;
-funciona também com o ponto de montagem do Arch em `/run/media`.
+Os atalhos `to_externo_*` das pastas no SSD e `to_*` das pastas na Área de
+Trabalho são gerados sob demanda, fora do `install.sh`: monte o SSD em
+`/mnt/externo` e execute `refresh_repo_aliases` no Zsh. O comando confirma o
+UUID do volume, atualiza `~/.aliases` e carrega os atalhos na sessão atual. O
+script exige que o volume esteja montado em `/mnt/externo`; monte-o com `mount`
+ou configure esse ponto em `/etc/fstab`.
+
+No Arch, o instalador aplica o tema `Min Symbols`: paleta Min Dark, ícones
+Symbols no formato Freedesktop, e ajustes genéricos para KDE/Qt e GTK. As
+preferências específicas de Noctalia só são aplicadas quando Niri e Noctalia
+estão instalados. Fontes, créditos, licenças e instruções estão em
+[`themes/min-symbols`](themes/min-symbols/README.md).
+
+Os hooks de contribuição são configurados na raiz. Instale as dependências de
+desenvolvimento e ative o hook local com `uv sync --locked --group dev` e
+`uv run --locked pre-commit install`. O pre-commit verifica os arquivos staged;
+Prettier e SVGO formatam Markdown/configurações e SVGs automaticamente.
 
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da

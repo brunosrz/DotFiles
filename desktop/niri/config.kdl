@@ -21,24 +21,36 @@ layout {
 
     focus-ring {
         width 2
-        active-color "#8FD5A9"
-        inactive-color "#386146"
+        active-color "#A6A6A6"
+        inactive-color "#4A4A4A"
     }
 
     border {
         width 1
-        active-color "#8FD5A9"
-        inactive-color "#386146"
+        active-color "#A6A6A6"
+        inactive-color "#4A4A4A"
     }
 }
 
-spawn-at-startup "noctalia"
+environment {
+    TERMINAL "ghostty"
+    QT_QPA_PLATFORMTHEME "qt6ct"
+}
+
+// Keep the shell supervised and restart it after crashes or OOM events.
+spawn-at-startup "sh" "-lc" "export QT_QPA_PLATFORMTHEME=qt6ct && systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE NIRI_SOCKET QT_QPA_PLATFORMTHEME && dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME && systemctl --user restart noctalia.service"
 
 window-rule {
     match app-id="dev.noctalia.Noctalia"
     open-floating true
     default-column-width { fixed 1080; }
-    default-window-height { fixed 920; }
+    default-window-height { proportion 0.9; }
+}
+
+// Keep Niri's focus-ring fill from tinting Ghostty's translucent background.
+window-rule {
+    match app-id="com.mitchellh.ghostty"
+    draw-border-with-background false
 }
 
 debug {
@@ -47,13 +59,28 @@ debug {
 
 binds {
     Mod+Return { spawn "ghostty"; }
+    Mod+T { spawn "ghostty"; }
+    Mod+E { spawn "dolphin"; }
+    Mod+V { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
     Mod+Space { spawn-sh "noctalia msg panel-toggle launcher"; }
     Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
     Mod+Shift+Comma { spawn-sh "noctalia msg settings-toggle"; }
+    Ctrl+Shift+Tab { spawn "flatpak" "run" "io.missioncenter.MissionCenter"; }
     Alt+Tab { spawn-sh "noctalia msg window-switcher hold"; }
     Alt+Shift+Tab { spawn-sh "noctalia msg window-switcher hold reverse"; }
     Mod+Q { close-window; }
     Mod+Shift+E { quit; }
+
+    Print { spawn-sh "noctalia msg screenshot-region"; }
+    Ctrl+Print { spawn-sh "noctalia msg screenshot-fullscreen"; }
+    Alt+Print { spawn-sh "noctalia msg screenshot-window"; }
+
+    Shift+WheelScrollUp cooldown-ms=150 { focus-column-left; }
+    Shift+WheelScrollDown cooldown-ms=150 { focus-column-right; }
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-window-up; }
+    Mod+Down { focus-window-down; }
 
     Mod+H { focus-column-left; }
     Mod+J { focus-window-down; }
@@ -66,15 +93,13 @@ binds {
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
 
-    Mod+1 { focus-workspace 1; }
-    Mod+2 { focus-workspace 2; }
-    Mod+3 { focus-workspace 3; }
-    Mod+4 { focus-workspace 4; }
-    Mod+5 { focus-workspace 5; }
-    Mod+6 { focus-workspace 6; }
-    Mod+7 { focus-workspace 7; }
-    Mod+8 { focus-workspace 8; }
-    Mod+9 { focus-workspace 9; }
+    Mod+1 { spawn "dolphin"; }
+    Mod+2 { spawn "flatpak" "run" "app.zen_browser.zen"; }
+    Mod+3 { spawn "code"; }
+    Mod+4 { spawn "chatgpt"; }
+    Mod+5 { spawn "gtk-launch" "gitdesktop"; }
+    Mod+6 { spawn "ghostty"; }
+    Mod+7 { spawn "flatpak" "run" "io.missioncenter.MissionCenter"; }
     Mod+Ctrl+1 { move-column-to-workspace 1; }
     Mod+Ctrl+2 { move-column-to-workspace 2; }
     Mod+Ctrl+3 { move-column-to-workspace 3; }
@@ -91,3 +116,5 @@ binds {
     XF86MonBrightnessUp { spawn-sh "noctalia msg brightness-up"; }
     XF86MonBrightnessDown { spawn-sh "noctalia msg brightness-down"; }
 }
+
+include "noctalia.kdl"

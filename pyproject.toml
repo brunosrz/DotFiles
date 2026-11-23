@@ -10,6 +10,7 @@ package = false
 
 [dependency-groups]
 dev = [
+  "pre-commit==4.6.0",
   "pyright==1.1.414",
   "ruff==0.16.7",
 ]
@@ -33,6 +34,7 @@ include = [
   "scripts/clear_sannux_transients",
   "scripts/password_generator",
   "scripts/termbench",
+  "themes/min-symbols/symbols/**/*.py",
 ]
 
 [tool.ruff.per-file-target-version]
@@ -76,6 +78,7 @@ include = [
   "scripts/clear_sannux_transients",
   "scripts/password_generator",
   "scripts/termbench",
+  "themes/min-symbols/symbols",
 ]
 exclude = ["**/__pycache__", "**/.venv", ".scratch"]
 # File-specific environments precede the conservative fallback. This preserves
@@ -84,6 +87,7 @@ executionEnvironments = [
   { root = "scripts/binunicode", pythonVersion = "3.14" },
   { root = "scripts/password_generator", pythonVersion = "3.14" },
   { root = "scripts/termbench", pythonVersion = "3.14" },
+  { root = "themes/min-symbols/symbols", pythonVersion = "3.10" },
   { root = "scripts/zsh_history_sync.py", pythonVersion = "3.14" },
   { root = "scripts/bq", pythonVersion = "3.10" },
   { root = ".", pythonVersion = "3.9" },

@@ -25,10 +25,21 @@ alias brewupdate='brew update ; brew upgrade ; omz update ; brew cleanup'
 alias zs='. ~/.zshenv ; . ~/.zshrc'  # recarregar config rápido
 alias brewcheck='brew leaves | sort'
 
-# Regenerate shortcuts for repositories on the removable SSD and load them in
-# this shell immediately. The standalone generator resolves the mount by UUID,
-# so this works with Arch's /run/media mountpoints as well as Pop!_OS paths.
+# Regenerate shortcuts for repositories on the removable SSD and the Desktop,
+# then load them in this shell immediately. The SSD aliases resolve its UUID
+# and require it to be mounted at /mnt/externo.
 refresh_repo_aliases() {
+  local -a previous_external_aliases
+  previous_external_aliases=("${(@f)$(awk '
+    $0 == "# >>> generated repository aliases >>>" || $0 == "# >>> generated external repository aliases >>>" { inside = 1; next }
+    $0 == "# <<< generated repository aliases <<<" || $0 == "# <<< generated external repository aliases <<<" { inside = 0; next }
+    inside && /^alias to_/ {
+      sub(/^alias /, "")
+      sub(/=.*/, "")
+      print
+    }
+  ' "$HOME/.aliases" 2>/dev/null)}")
+
   if [ ! -r "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/refresh-repo-aliases" ]; then
     printf 'Gerador de aliases não encontrado: %s\n' \
       "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/refresh-repo-aliases" >&2
@@ -37,6 +48,10 @@ refresh_repo_aliases() {
 
   command bash "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/refresh-repo-aliases" || return $?
   if [ -r "$HOME/.aliases" ]; then
+    local alias_name
+    for alias_name in "${previous_external_aliases[@]}"; do
+      unalias "$alias_name" 2>/dev/null || true
+    done
     # shellcheck disable=SC1091 # The generated aliases file exists at runtime.
     . "$HOME/.aliases"
   fi

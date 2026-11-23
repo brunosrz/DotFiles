@@ -37,4 +37,3 @@ cat | ./scripts/male-pt \
   --instruct "male, middle-aged, moderate pitch, portuguese accent" \
   "$@" > /dev/null &
 )
-

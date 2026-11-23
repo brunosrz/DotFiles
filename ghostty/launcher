@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+# GTK 4.20+ on Wayland no longer handles dead keys without an input method.
+# Keep the workaround scoped to Ghostty so it does not override other apps' IMEs.
+export GTK_IM_MODULE="${GTK_IM_MODULE:-simple}"
+
+IFS=: read -r -a path_entries <<< "${PATH:-}"
+for path_entry in "${path_entries[@]}"; do
+  [[ -n "$path_entry" ]] || path_entry=.
+  candidate="$path_entry/ghostty"
+  [[ -x "$candidate" ]] || continue
+  [[ "$candidate" -ef "$0" ]] && continue
+  exec "$candidate" "$@"
+done
+
+printf 'Ghostty binary not found outside its launcher in PATH.\n' >&2
+exit 127
