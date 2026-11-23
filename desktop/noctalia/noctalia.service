@@ -1,0 +1,13 @@
+[Unit]
+Description=Noctalia shell for the Niri session
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/noctalia
+Restart=always
+RestartSec=3s
+OOMPolicy=stop
+MemoryMax=2G

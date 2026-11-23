@@ -808,6 +808,16 @@ configure_arch_niri_desktop() {
       "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
     backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
       "$HOME/.config/noctalia/config.toml"
+    backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
+      "$HOME/.config/systemd/user/noctalia.service"
+    backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \
+      "$HOME/.config/chatgpt-flags.conf"
+    run_install_job "Reload user systemd units" systemctl --user daemon-reload
+
+    local vectora_desktop="$HOME/.local/share/applications/company.vectora.vectora.dev.desktop"
+    if [[ -f "$vectora_desktop" ]]; then
+      bash "$REPO_DIR/scripts/configure-vectora-wayland-launcher" "$vectora_desktop"
+    fi
 
     if command -v keyd >/dev/null 2>&1; then
       if [[ ! -f "$keyd_config" ]] || ! cmp -s "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"; then

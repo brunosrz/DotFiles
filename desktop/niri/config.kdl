@@ -36,7 +36,8 @@ environment {
     TERMINAL "ghostty"
 }
 
-spawn-at-startup "noctalia"
+// Keep the shell supervised and restart it after crashes or OOM events.
+spawn-at-startup "sh" "-lc" "systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE NIRI_SOCKET && systemctl --user restart noctalia.service"
 
 window-rule {
     match app-id="dev.noctalia.Noctalia"
