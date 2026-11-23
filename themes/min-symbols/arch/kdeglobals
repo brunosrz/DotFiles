@@ -1,0 +1,9 @@
+[General]
+ColorScheme=MinDark
+
+[KDE]
+contrast=4
+widgetStyle=Breeze
+
+[Icons]
+Theme=Symbols

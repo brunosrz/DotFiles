@@ -127,10 +127,11 @@ Zsh. O comando confirma o UUID do volume, atualiza `~/.aliases` e carrega os
 atalhos na sessão atual. O script exige que o volume esteja montado em
 `/mnt/externo`; monte-o com `mount` ou configure esse ponto em `/etc/fstab`.
 
-No Arch com Niri e Noctalia, o instalador configura a paleta `MinDark` no
-Noctalia, Dolphin e Ghostty, adaptada da extensão Min Theme do VS Code. As
-preferências, a paleta KDE, as cores personalizadas do Niri e o tema do Ghostty
-ficam versionados junto das configurações da barra.
+No Arch, o instalador aplica o tema `Min Symbols`: paleta Min Dark, ícones
+Symbols no formato Freedesktop, e ajustes genéricos para KDE/Qt e GTK. As
+preferências específicas de Noctalia só são aplicadas quando Niri e Noctalia
+estão instalados. Fontes, créditos, licenças e instruções estão em
+[`themes/min-symbols`](themes/min-symbols/README.md).
 
 Instale o Git antes. No Alpine, instale também o Bash, configure `doas` ou sudo
 para seu usuário normal e habilite os repositórios `main` e `community` da

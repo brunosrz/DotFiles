@@ -1,0 +1,24 @@
+# Min Dark palette adapted from miguelsolorio.min-theme and Vectora's UI colors.
+palette = 0=#1f1f1f
+palette = 1=#f97583
+palette = 2=#3fb950
+palette = 3=#ff9800
+palette = 4=#79b8ff
+palette = 5=#b392f0
+palette = 6=#6ccaff
+palette = 7=#d4d4d4
+palette = 8=#5c5c5c
+palette = 9=#ff7a84
+palette = 10=#4ac26b
+palette = 11=#ffab70
+palette = 12=#79b8ff
+palette = 13=#b392f0
+palette = 14=#6ccaff
+palette = 15=#f5f5f5
+
+background = #1f1f1f
+foreground = #d4d4d4
+cursor-color = #e0e0e0
+cursor-text = #1f1f1f
+selection-background = #383838
+selection-foreground = #f5f5f5

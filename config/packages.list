@@ -49,6 +49,7 @@ arch native protobuf protoc
 arch native librsvg rsvg-convert
 arch native fuse2
 arch native ghostty
+arch native breeze-icons
 arch native onboard
 # Arch workstation base for the chosen Niri + Noctalia session.
 arch native niri
