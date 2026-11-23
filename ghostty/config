@@ -48,3 +48,5 @@ quick-terminal-position = top
 
 # Binds Command + ` to toggle the Quick Terminal globally
 keybind = global:cmd+shift+'=toggle_quick_terminal
+
+theme = min-dark

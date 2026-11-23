@@ -187,10 +187,29 @@ if command -v ghostty >/dev/null 2>&1; then
       awk '!/^[[:space:]]*theme[[:space:]]*=/' "$ghostty_config" >"$temp_config"
     fi
     printf '\ntheme = min-dark\n' >>"$temp_config"
-    if [[ -e "$ghostty_config" || -L "$ghostty_config" ]]; then
+    if [[ -L "$ghostty_config" ]]; then
+      resolved_config=$(readlink -f -- "$ghostty_config")
+      if [[ -n "$resolved_config" && -f "$resolved_config" ]]; then
+        if [[ -e "$ghostty_config.bak" || -L "$ghostty_config.bak" ]]; then
+          archived_backup="$BACKUP_ROOT/${ghostty_config#"$HOME"/}.bak"
+          mkdir -p "$(dirname -- "$archived_backup")"
+          mv -- "$ghostty_config.bak" "$archived_backup"
+        fi
+        cp -L -- "$ghostty_config" "$ghostty_config.bak"
+        cat -- "$temp_config" >"$ghostty_config"
+      else
+        printf 'Link Ghostty inválido; não foi possível atualizar: %s\n' \
+          "$ghostty_config" >&2
+        rm -f -- "$temp_config"
+        exit 1
+      fi
+      rm -f -- "$temp_config"
+    elif [[ -e "$ghostty_config" ]]; then
       backup_existing "$ghostty_config"
+      mv -- "$temp_config" "$ghostty_config"
+    else
+      mv -- "$temp_config" "$ghostty_config"
     fi
-    mv -- "$temp_config" "$ghostty_config"
     printf 'Min Dark selecionado como tema seguro do Ghostty.\n'
   fi
 fi
