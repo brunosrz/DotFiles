@@ -39,15 +39,15 @@ layout {
 
 animations {
     window-resize {
-        spring damping-ratio=0.78 stiffness=550 epsilon=0.0001
+        spring damping-ratio=1.0 stiffness=300 epsilon=0.0001
     }
 
     window-movement {
-        spring damping-ratio=0.78 stiffness=550 epsilon=0.0001
+        spring damping-ratio=1.0 stiffness=300 epsilon=0.0001
     }
 
     horizontal-view-movement {
-        spring damping-ratio=0.78 stiffness=550 epsilon=0.0001
+        spring damping-ratio=1.0 stiffness=300 epsilon=0.0001
     }
 }
 
