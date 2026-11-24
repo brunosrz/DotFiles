@@ -910,6 +910,10 @@ configure_arch_niri_desktop() {
       "$HOME/.config/pipewire/pipewire-pulse.conf.d/52-wo-mic-source.conf"
   fi
 
+  if command -v pipewire >/dev/null 2>&1 && command -v womic >/dev/null 2>&1; then
+    backup_and_link "$REPO_DIR/desktop/bin/womic" "$HOME/.local/bin/womic"
+  fi
+
   if command -v noctalia >/dev/null 2>&1; then
     backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
       "$HOME/.config/noctalia/config.toml"

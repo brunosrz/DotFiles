@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The client sends its ALSA playback stream to this PipeWire node.
+export PIPEWIRE_NODE="${PIPEWIRE_NODE:-wo_mic_loopback}"
+exec /usr/bin/womic "$@"
