@@ -876,6 +876,7 @@ configure_arch_zram() {
 configure_arch_niri_desktop() {
   local display_manager_unit="" greeter_config_existed=0
   local keyd_config=/etc/keyd/default.conf
+  local wo_mic_modules_config=/etc/modules-load.d/wo-mic.conf
   local greetd_config=/etc/greetd/config.toml
   local greeter_config=/var/lib/noctalia-greeter/greeter.toml
   [[ "$OP_SYSTEM" == arch ]] || return 0
@@ -884,9 +885,29 @@ configure_arch_niri_desktop() {
 
   configure_arch_zram
 
+  if command -v womic >/dev/null 2>&1; then
+    if [[ ! -f "$wo_mic_modules_config" ]] ||
+      ! grep -Fxq 'snd_aloop' "$wo_mic_modules_config"; then
+      if [[ -e "$wo_mic_modules_config" || -L "$wo_mic_modules_config" ]]; then
+        run_install_job "Back up the current WO Mic module-load configuration" \
+          sudo cp -a "$wo_mic_modules_config" "$wo_mic_modules_config.bak"
+      fi
+      run_install_job "Load the WO Mic loopback sound card at boot" \
+        sudo install -D -m 0644 "$REPO_DIR/desktop/modules-load.d/wo-mic.conf" \
+        "$wo_mic_modules_config"
+    fi
+    run_install_job "Load the WO Mic loopback sound card now" sudo modprobe snd_aloop
+  fi
+
   if command -v wireplumber >/dev/null 2>&1; then
     backup_and_link "$REPO_DIR/desktop/wireplumber/51-wo-mic.conf" \
       "$HOME/.config/wireplumber/wireplumber.conf.d/51-wo-mic.conf"
+  fi
+
+  if command -v pipewire-pulse >/dev/null 2>&1 && command -v womic >/dev/null 2>&1; then
+    backup_and_link \
+      "$REPO_DIR/desktop/pipewire/pipewire-pulse.conf.d/52-wo-mic-source.conf" \
+      "$HOME/.config/pipewire/pipewire-pulse.conf.d/52-wo-mic-source.conf"
   fi
 
   if command -v noctalia >/dev/null 2>&1; then
@@ -922,6 +943,7 @@ configure_arch_niri_desktop() {
         fi
         run_install_job "Configure Super tap to open the Noctalia launcher" \
           sudo install -D -m 0644 "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"
+        run_install_job "Apply the updated keyd mapping" sudo keyd reload
       fi
       if [[ -n "$keyd_config" ]]; then
         run_install_job "Enable the keyd keyboard remapping service" \

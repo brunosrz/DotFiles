@@ -86,6 +86,8 @@ binds {
     Mod+T { spawn "ghostty"; }
     Mod+E { spawn "dolphin"; }
     Mod+V { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
+    // keyd maps a tap on Super to Super+F1; the real Super+Space remains distinct.
+    Mod+F1 { spawn-sh "noctalia msg panel-toggle launcher"; }
     Mod+Space { spawn-sh "$HOME/dotfiles/scripts/niri-focus-columns.py --toggle"; }
     Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
     Mod+Shift+Comma { spawn-sh "noctalia msg settings-toggle"; }
