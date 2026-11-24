@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import selectors
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from collections import deque
 from pathlib import Path
@@ -22,7 +24,7 @@ PRESET_WIDTH_TOLERANCE = 0.015
 FOCUS_EVENT_TIMEOUT_SECONDS = 5.0
 FOCUS_SETTLE_DELAY_MS = 180
 RESIZE_ANIMATION_DURATION_MS = 180
-RESIZE_INTER_ANIMATION_GAP_MS = 100
+RESIZE_INTER_ANIMATION_GAP_MS = 140
 RESIZE_PHASE_DELAY_MS = RESIZE_ANIMATION_DURATION_MS + RESIZE_INTER_ANIMATION_GAP_MS
 NIRI_EXECUTABLE = shutil.which("niri")
 NOCTALIA_EXECUTABLE = shutil.which("noctalia")
@@ -347,7 +349,7 @@ class FocusColumns:
     if adjacent_id is None:
       return
 
-    self.set_column_width(adjacent_id, "40%", window_id)
+    self.set_column_width_without_resize_animation(adjacent_id, "40%", window_id)
     actual_focus = self.query_focused_window_id()
     if actual_focus != window_id:
       if actual_focus is not None:
@@ -444,6 +446,73 @@ class FocusColumns:
           log(f"não consegui devolver o foco à janela {restore_id}: {error}")
       elif actual_focus not in (None, window_id, restore_id):
         self.handle_focus(actual_focus)
+
+  def set_column_width_without_resize_animation(
+    self,
+    window_id: int,
+    width: str,
+    restore_id: int,
+  ) -> None:
+    config_path = Path.home() / ".config/niri/config.kdl"
+    try:
+      config_text = config_path.read_text(encoding="utf-8")
+    except OSError as error:
+      log(f"não consegui ler a configuração do Niri: {error}; usando animação normal")
+      self.set_column_width(window_id, width, restore_id)
+      return
+
+    instant_text, replaced = re.subn(
+      r"(?m)^(\s*)window-resize\s*\{[^{}]*\}",
+      r"\1window-resize {\n\1    off\n\1}",
+      config_text,
+      count=1,
+    )
+    if replaced != 1:
+      log("não localizei window-resize na config; usando animação normal")
+      self.set_column_width(window_id, width, restore_id)
+      return
+
+    temporary_path: Path | None = None
+    reload_attempted = False
+    width_applied = False
+    config_restored = True
+    try:
+      with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=config_path.parent,
+        prefix=".niri-focus-columns-",
+        suffix=".kdl",
+        delete=False,
+      ) as temporary_file:
+        temporary_file.write(instant_text)
+        temporary_path = Path(temporary_file.name)
+      if NIRI_EXECUTABLE is None:
+        raise RuntimeError(NIRI_NOT_FOUND)
+      subprocess.run(  # noqa: S603
+        [NIRI_EXECUTABLE, "validate", "--config", str(temporary_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=3,
+      )
+      reload_attempted = True
+      self.run_niri_action("load-config-file", "--path", str(temporary_path))
+      self.set_column_width(window_id, width, restore_id)
+      width_applied = True
+    except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+      log(f"não consegui aplicar o 2/5 instantâneo: {error}; usando animação normal")
+    finally:
+      if reload_attempted:
+        try:
+          self.run_niri_action("load-config-file", "--path", str(config_path))
+        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+          log(f"ERRO: não consegui restaurar a configuração normal do Niri: {error}")
+          config_restored = False
+      if temporary_path is not None:
+        temporary_path.unlink(missing_ok=True)
+    if not width_applied and config_restored:
+      self.set_column_width(window_id, width, restore_id)
 
   def column_matches_width(self, window_id: int, width: str) -> bool:
     try:
