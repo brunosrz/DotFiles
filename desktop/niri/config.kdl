@@ -39,18 +39,15 @@ layout {
 
 animations {
     window-resize {
-        duration-ms 180
-        curve "ease-out-cubic"
+        off
     }
 
     window-movement {
-        duration-ms 180
-        curve "ease-out-cubic"
+        off
     }
 
     horizontal-view-movement {
-        duration-ms 140
-        curve "ease-out-cubic"
+        off
     }
 }
 
