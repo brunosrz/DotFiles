@@ -6,26 +6,20 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import selectors
 import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 from collections import deque
 from pathlib import Path
-from typing import Any, Callable, cast
+from typing import Any, cast
 
 ColumnKey = tuple[int, int]
 PRESET_COLUMN_WIDTHS = (0.4, 0.5, 0.6)
 PRESET_WIDTH_TOLERANCE = 0.015
 FOCUS_EVENT_TIMEOUT_SECONDS = 5.0
-FOCUS_SETTLE_DELAY_MS = 50
-RESIZE_ANIMATION_DURATION_MS = 180
-INACTIVE_COLUMN_DELAY_MS = 300
-INSTANT_ANIMATIONS = ("window-resize", "window-movement", "horizontal-view-movement")
 NIRI_EXECUTABLE = shutil.which("niri")
 NOCTALIA_EXECUTABLE = shutil.which("noctalia")
 NIRI_NOT_FOUND = "executável niri não encontrado no PATH"
@@ -45,14 +39,9 @@ class FocusColumns:
     self.enabled = True
     self.windows: dict[int, dict[str, Any]] = {}
     self.focused_id: int | None = None
-    self.compositor_focus_id: int | None = None
     self.suppressed_focus_ids: deque[tuple[int, float]] = deque()
     self.managed_columns: dict[ColumnKey, int] = {}
     self.initialized = False
-    self.pending_focus_id: int | None = None
-    self.pending_focus_deadline: float | None = None
-    self.pending_cleanup_id: int | None = None
-    self.pending_cleanup_deadline: float | None = None
 
   @staticmethod
   def column_key(window: dict[str, Any]) -> ColumnKey | None:
@@ -110,14 +99,12 @@ class FocusColumns:
     if not self.initialized:
       self.initialized = True
       self.focused_id = self.focused_from_state()
-      self.compositor_focus_id = self.focused_id
       self.handle_focus(self.focused_id)
     else:
       state_focus = self.focused_from_state()
       if self.is_suppressed_focus(state_focus, allow_queued=True):
         return
-      if self.suppressed_focus_ids:
-        self.suppressed_focus_ids.clear()
+      self.suppressed_focus_ids.clear()
       if state_focus != self.focused_id:
         self.handle_focus(state_focus)
 
@@ -142,17 +129,13 @@ class FocusColumns:
     self.managed_columns = {
       key: anchor for key, anchor in self.managed_columns.items() if anchor != window_id
     }
-    if self.pending_cleanup_id == window_id:
-      self.cancel_pending_cleanup()
 
   def on_window_focus_changed(self, window_id: object) -> None:
     if self.is_suppressed_focus(window_id, consume=True):
-      if isinstance(window_id, int):
-        self.compositor_focus_id = window_id
-    elif window_id != self.focused_id and (
+      return
+    if window_id != self.focused_id and (
       window_id is None or isinstance(window_id, int)
     ):
-      self.suppressed_focus_ids.clear()
       self.handle_focus(window_id)
 
   @staticmethod
@@ -199,11 +182,9 @@ class FocusColumns:
     actual_focus = self.query_focused_window_id()
     if actual_focus is None:
       return
-    self.compositor_focus_id = actual_focus
     if self.is_suppressed_focus(actual_focus, allow_queued=True):
       return
-    if self.suppressed_focus_ids:
-      self.suppressed_focus_ids.clear()
+    self.suppressed_focus_ids.clear()
     if actual_focus != self.focused_id:
       self.refresh_windows()
       self.handle_focus(actual_focus)
@@ -232,89 +213,19 @@ class FocusColumns:
     return True
 
   def handle_focus(self, window_id: int | None) -> None:
+    previous_id = self.focused_id
     self.focused_id = window_id
-    self.compositor_focus_id = window_id
-    if self.pending_cleanup_id != window_id:
-      self.cancel_pending_cleanup()
-    if window_id is None:
-      self.pending_focus_id = None
-      self.pending_focus_deadline = None
-      return
-    self.pending_focus_id = window_id
-    self.pending_focus_deadline = time.monotonic() + FOCUS_SETTLE_DELAY_MS / 1000
-    if self.enabled:
-      self.pending_cleanup_id = window_id
-      self.pending_cleanup_deadline = time.monotonic() + INACTIVE_COLUMN_DELAY_MS / 1000
-
-  def apply_pending_focus(self) -> None:
-    deadline = self.pending_focus_deadline
-    if deadline is None or time.monotonic() < deadline:
-      return
-    window_id = self.pending_focus_id
-    self.pending_focus_id = None
-    self.pending_focus_deadline = None
     if window_id is None:
       return
-
-    actual_focus = self.query_focused_window_id()
-    if actual_focus is None:
-      return
-    if actual_focus != window_id:
-      self.handle_focus(actual_focus)
-      return
-
     self.refresh_windows()
     window = self.windows.get(window_id)
     key = self.column_key(window) if window is not None else None
     if key is None:
       return
     if self.enabled:
-      self.apply_focus_layout(window_id)
+      self.apply_focus_layout(window_id, previous_id)
     else:
       self.restore_focused_column(key, window_id)
-
-  def cancel_pending_cleanup(self) -> None:
-    self.pending_cleanup_id = None
-    self.pending_cleanup_deadline = None
-
-  def apply_pending_cleanup(self) -> None:
-    deadline = self.pending_cleanup_deadline
-    if deadline is None or time.monotonic() < deadline:
-      return
-    window_id = self.pending_cleanup_id
-    self.cancel_pending_cleanup()
-    if not self.enabled or window_id is None:
-      return
-    if self.query_focused_window_id() != window_id:
-      actual_focus = self.query_focused_window_id()
-      if actual_focus is not None:
-        self.handle_focus(actual_focus)
-      return
-    self.refresh_windows()
-    window = self.windows.get(window_id)
-    active_key = self.column_key(window) if window is not None else None
-    if active_key is None:
-      return
-    self.normalize_inactive_columns(active_key, window_id)
-
-  def find_column_window(self, key: ColumnKey) -> int | None:
-    candidates = [
-      (window_id, window)
-      for window_id, window in self.windows.items()
-      if self.column_key(window) == key
-    ]
-    if not candidates:
-      return None
-    return max(candidates, key=lambda item: self.focus_timestamp(item[1]))[0]
-
-  def existing_columns(self, workspace_id: int) -> list[ColumnKey]:
-    return sorted(
-      {
-        key
-        for window in self.windows.values()
-        if (key := self.column_key(window)) is not None and key[0] == workspace_id
-      }
-    )
 
   def sync_managed_columns(self) -> None:
     updated: dict[ColumnKey, int] = {}
@@ -327,119 +238,74 @@ class FocusColumns:
 
   def apply_focus_layout(
     self,
-    window_id: int | None,
+    window_id: int,
+    previous_id: int | None,
   ) -> None:
-    if window_id is None:
-      return
     active = self.windows.get(window_id)
     active_key = self.column_key(active) if active is not None else None
     if active_key is None:
       return
 
+    previous = self.windows.get(previous_id) if previous_id is not None else None
+    previous_key = self.column_key(previous) if previous is not None else None
+    if previous_id is None:
+      self.normalize_inactive_columns(active_key, window_id)
+    if (
+      previous_id is not None
+      and previous_id != window_id
+      and previous_key is not None
+      and previous_key != active_key
+      and self.query_focused_window_id() == window_id
+      and not self.column_matches_width(previous_id, "40%")
+    ):
+      self.set_column_width(previous_id, "40%", window_id)
+      self.managed_columns[previous_key] = previous_id
+
+    if self.query_focused_window_id() != window_id:
+      return
     self.set_column_width(window_id, "60%", window_id)
     if self.query_focused_window_id() != window_id:
       return
     self.managed_columns[active_key] = window_id
-    if self.pending_cleanup_id != window_id:
-      self.pending_cleanup_id = window_id
-      self.pending_cleanup_deadline = time.monotonic() + INACTIVE_COLUMN_DELAY_MS / 1000
 
   def normalize_inactive_columns(
     self,
     active_key: ColumnKey,
     focused_id: int,
   ) -> None:
-    targets = {
-      key: self.find_column_window(key)
-      for key in self.existing_columns(active_key[0])
-      if key != active_key
-    }
-    targets = {
-      key: window_id
-      for key, window_id in targets.items()
-      if window_id is not None and not self.column_matches_width(window_id, "40%")
-    }
-    if not targets:
-      self.managed_columns[active_key] = focused_id
-      return
+    columns: dict[ColumnKey, int] = {}
+    for window_id, window in self.windows.items():
+      key = self.column_key(window)
+      if key is None or key[0] != active_key[0] or key == active_key:
+        continue
+      current = columns.get(key)
+      if current is None or self.focus_timestamp(window) > self.focus_timestamp(
+        self.windows[current]
+      ):
+        columns[key] = window_id
 
-    def normalize() -> None:
-      for key, window_id in targets.items():
-        if self.query_focused_window_id() != focused_id:
-          actual_focus = self.query_focused_window_id()
-          if actual_focus is not None:
-            self.handle_focus(actual_focus)
-          return
-        self.refresh_windows()
-        if not self.column_matches_width(window_id, "40%"):
-          self.set_column_width(window_id, "40%", focused_id)
-        if self.query_focused_window_id() != focused_id:
-          actual_focus = self.query_focused_window_id()
-          if actual_focus is not None:
-            self.handle_focus(actual_focus)
-          return
-        self.managed_columns[key] = window_id
-      self.managed_columns[active_key] = focused_id
-
-    self.run_with_instant_transitions(normalize)
-
-  def run_with_instant_transitions(self, operation: Callable[[], None]) -> None:
-    config_path = Path.home() / ".config/niri/config.kdl"
-    try:
-      config_text = config_path.read_text(encoding="utf-8")
-    except OSError as error:
-      log(f"não consegui ler a config do Niri para normalizar colunas: {error}")
-      operation()
-      return
-
-    instant_text = config_text
-    for animation in INSTANT_ANIMATIONS:
-      instant_text, replaced = re.subn(
-        rf"(?m)^(\s*){re.escape(animation)}\s*\{{[^{{}}]*\}}",
-        rf"\1{animation} {{\n\1    off\n\1}}",
-        instant_text,
-        count=1,
-      )
-      if replaced != 1:
-        log(f"não localizei animação {animation}; usando animação normal")
-        operation()
+    for key, window_id in columns.items():
+      if self.query_focused_window_id() != focused_id:
         return
+      if not self.column_matches_width(window_id, "40%"):
+        self.set_column_width(window_id, "40%", focused_id)
+      if self.query_focused_window_id() != focused_id:
+        return
+      self.managed_columns[key] = window_id
 
-    temporary_path: Path | None = None
-    reload_attempted = False
-    try:
-      with tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=config_path.parent,
-        prefix=".niri-focus-columns-",
-        suffix=".kdl",
-        delete=False,
-      ) as temporary_file:
-        temporary_file.write(instant_text)
-        temporary_path = Path(temporary_file.name)
-      if NIRI_EXECUTABLE is None:
-        raise RuntimeError(NIRI_NOT_FOUND)
-      subprocess.run(  # noqa: S603
-        [NIRI_EXECUTABLE, "validate", "--config", str(temporary_path)],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=3,
-      )
-      reload_attempted = True
-      self.run_niri_action("load-config-file", "--path", str(temporary_path))
-      operation()
-    except (OSError, subprocess.SubprocessError, RuntimeError) as error:
-      log(f"não consegui normalizar as colunas instantaneamente: {error}")
-    finally:
-      if reload_attempted:
-        try:
-          self.run_niri_action("load-config-file", "--path", str(config_path))
-        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
-          log(f"ERRO: não consegui restaurar a configuração normal do Niri: {error}")
-      if temporary_path is not None:
-        temporary_path.unlink(missing_ok=True)
+  def restore_workspace(self, workspace_id: int, restore_focus_id: int) -> None:
+    self.refresh_windows()
+    for key, anchor in list(self.managed_columns.items()):
+      if key[0] != workspace_id:
+        continue
+      if anchor not in self.windows:
+        self.managed_columns.pop(key, None)
+        continue
+      if not self.column_matches_width(anchor, "50%"):
+        self.set_column_width(anchor, "50%", restore_focus_id)
+      if self.query_focused_window_id() != restore_focus_id:
+        return
+      self.managed_columns.pop(key, None)
 
   def restore_focused_column(self, key: ColumnKey, window_id: int) -> None:
     if key not in self.managed_columns:
@@ -448,51 +314,7 @@ class FocusColumns:
       self.set_column_width(window_id, "50%", window_id)
       if self.query_focused_window_id() != window_id:
         return
-      time.sleep(RESIZE_ANIMATION_DURATION_MS / 1000)
     self.managed_columns.pop(key, None)
-
-  def restore_workspace(self, workspace_id: int, restore_focus_id: int) -> None:
-    self.refresh_windows()
-    focus_window = self.windows.get(restore_focus_id)
-    focus_key = self.column_key(focus_window) if focus_window is not None else None
-    keys_in_workspace = set(self.existing_columns(workspace_id)) | {
-      key for key in self.managed_columns if key[0] == workspace_id
-    }
-    priority = [
-      key for key in (focus_key,) if key is not None and key in keys_in_workspace
-    ]
-    remaining = sorted(
-      (key for key in keys_in_workspace if key not in priority),
-      key=lambda item: item[1],
-    )
-    keys = [*priority, *remaining]
-    expected_focus_id = restore_focus_id
-    for key in keys:
-      if key[0] != workspace_id:
-        continue
-      anchor = self.find_column_window(key)
-      if anchor is None:
-        self.managed_columns.pop(key, None)
-        continue
-      if not self.column_matches_width(anchor, "50%"):
-        if self.query_focused_window_id() != expected_focus_id:
-          return
-        self.focus_window(anchor)
-        if self.query_focused_window_id() != anchor:
-          return
-        expected_focus_id = anchor
-        self.refresh_windows()
-        self.set_column_width(anchor, "50%", anchor)
-        if self.query_focused_window_id() != anchor:
-          return
-        time.sleep(RESIZE_ANIMATION_DURATION_MS / 1000)
-        if self.query_focused_window_id() != anchor:
-          return
-      self.managed_columns.pop(key, None)
-
-    actual_focus = self.query_focused_window_id()
-    if actual_focus == expected_focus_id and actual_focus != restore_focus_id:
-      self.focus_window(restore_focus_id)
 
   def set_column_width(self, window_id: int, width: str, restore_id: int) -> None:
     if self.column_matches_width(window_id, width):
@@ -524,11 +346,11 @@ class FocusColumns:
     except ValueError:
       return False
     window = self.windows.get(window_id)
-    layout = window.get("layout", {}) if window is not None else {}
-    tile_size = layout.get("tile_size", [])
+    layout: dict[str, Any] = window.get("layout", {}) if window is not None else {}
+    tile_size: object = layout.get("tile_size", [])
     if not isinstance(tile_size, list) or not tile_size:
       return False
-    current_width = tile_size[0]
+    current_width = cast("list[Any]", tile_size)[0]
     if not isinstance(current_width, int | float):
       return False
     output_width = self.focused_output_width()
@@ -599,11 +421,8 @@ class FocusColumns:
     return float(width) if isinstance(width, int | float) else None
 
   def focus_window(self, window_id: int) -> None:
-    actual_focus = self.query_focused_window_id()
-    self.compositor_focus_id = actual_focus
-    if actual_focus == window_id:
+    if self.query_focused_window_id() == window_id:
       return
-    self.is_suppressed_focus(None)
     self.suppressed_focus_ids.append(
       (window_id, time.monotonic() + FOCUS_EVENT_TIMEOUT_SECONDS)
     )
@@ -613,7 +432,6 @@ class FocusColumns:
       if self.suppressed_focus_ids and self.suppressed_focus_ids[-1][0] == window_id:
         self.suppressed_focus_ids.pop()
       raise
-    self.compositor_focus_id = window_id
 
   @staticmethod
   def run_niri_action(*arguments: str) -> None:
@@ -631,13 +449,9 @@ class FocusColumns:
       raise RuntimeError(detail or f"niri msg terminou com {result.returncode}")
 
   def toggle(self) -> None:
-    self.pending_focus_id = None
-    self.pending_focus_deadline = None
-    self.cancel_pending_cleanup()
     actual_focus = self.query_focused_window_id()
     if actual_focus is not None:
       self.focused_id = actual_focus
-      self.compositor_focus_id = actual_focus
       self.refresh_windows()
     self.enabled = not self.enabled
     if self.focused_id is None:
@@ -651,20 +465,17 @@ class FocusColumns:
       self.show_mode_osd()
       return
     if self.enabled:
-      self.apply_focus_layout(self.focused_id)
+      self.apply_focus_layout(self.focused_id, None)
       log("modo 3/5-2/5 ativado")
     else:
       self.restore_workspace(key[0], self.focused_id)
-      log("modo 3/5-2/5 desativado; colunas restauradas para metade")
+      log("modo desativado; colunas restauradas para metade")
     self.show_mode_osd()
 
   def show_mode_osd(self) -> None:
     if NOCTALIA_EXECUTABLE is None:
       return
-    if self.enabled:
-      message = "Layout 3/5 + 2/5 ativado"
-    else:
-      message = "Layout padrão"
+    message = "Layout 3/5 + 2/5 ativado" if self.enabled else "Layout padrão"
     payload = json.dumps(
       {
         "icon": "layout-columns",
@@ -739,13 +550,6 @@ def run_event_stream(
   try:
     while process.poll() is None:
       timeout = 0.5
-      deadlines = (
-        controller.pending_focus_deadline,
-        controller.pending_cleanup_deadline,
-      )
-      for deadline in deadlines:
-        if deadline is not None:
-          timeout = max(0.0, min(timeout, deadline - time.monotonic()))
       for key, _ in selector.select(timeout=timeout):
         if key.data == "control":
           process_control_message(control_socket, controller)
@@ -759,8 +563,6 @@ def run_event_stream(
       if time.monotonic() >= next_focus_reconcile:
         controller.reconcile_focus()
         next_focus_reconcile = time.monotonic() + 0.5
-      controller.apply_pending_focus()
-      controller.apply_pending_cleanup()
     process.wait()
   finally:
     selector.unregister(process.stdout)
