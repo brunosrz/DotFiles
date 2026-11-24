@@ -6,13 +6,11 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import selectors
 import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 from collections import deque
 from pathlib import Path
@@ -52,6 +50,9 @@ class FocusColumns:
     self.pending_focus_id: int | None = None
     self.pending_previous_id: int | None = None
     self.pending_focus_deadline: float | None = None
+    self.pending_resize_id: int | None = None
+    self.pending_resize_key: ColumnKey | None = None
+    self.pending_resize_deadline: float | None = None
 
   @staticmethod
   def column_key(window: dict[str, Any]) -> ColumnKey | None:
@@ -141,6 +142,8 @@ class FocusColumns:
     self.managed_columns = {
       key: anchor for key, anchor in self.managed_columns.items() if anchor != window_id
     }
+    if self.pending_resize_id == window_id:
+      self.cancel_pending_resize()
 
   def on_window_focus_changed(self, window_id: object) -> None:
     if self.is_suppressed_focus(window_id, consume=True):
@@ -232,6 +235,8 @@ class FocusColumns:
     previous_id = self.focused_id
     self.focused_id = window_id
     self.compositor_focus_id = window_id
+    if self.pending_resize_id != window_id:
+      self.cancel_pending_resize()
     if window_id is None:
       self.pending_focus_id = None
       self.pending_previous_id = None
@@ -270,6 +275,30 @@ class FocusColumns:
       self.apply_focus_layout(window_id, previous_id)
     else:
       self.restore_focused_column(key, window_id)
+
+  def cancel_pending_resize(self) -> None:
+    self.pending_resize_id = None
+    self.pending_resize_key = None
+    self.pending_resize_deadline = None
+
+  def apply_pending_resize(self) -> None:
+    deadline = self.pending_resize_deadline
+    if deadline is None or time.monotonic() < deadline:
+      return
+    window_id = self.pending_resize_id
+    key = self.pending_resize_key
+    self.cancel_pending_resize()
+    if not self.enabled or window_id is None or key is None:
+      return
+    if self.query_focused_window_id() != window_id:
+      return
+    self.refresh_windows()
+    window = self.windows.get(window_id)
+    if window is None or self.column_key(window) != key:
+      return
+    self.set_column_width(window_id, "60%", window_id)
+    if self.query_focused_window_id() == window_id:
+      self.managed_columns[key] = window_id
 
   def find_column_window(self, key: ColumnKey) -> int | None:
     candidates = [
@@ -349,21 +378,16 @@ class FocusColumns:
     if adjacent_id is None:
       return
 
-    self.set_column_width_without_resize_animation(adjacent_id, "40%", window_id)
+    self.set_column_width(adjacent_id, "40%", window_id)
     actual_focus = self.query_focused_window_id()
     if actual_focus != window_id:
       if actual_focus is not None:
         self.handle_focus(actual_focus)
       return
     self.managed_columns[adjacent_key] = adjacent_id
-    time.sleep(RESIZE_PHASE_DELAY_MS / 1000)
-    actual_focus = self.query_focused_window_id()
-    if actual_focus != window_id:
-      if actual_focus is not None:
-        self.handle_focus(actual_focus)
-      return
-    self.set_column_width(window_id, "60%", window_id)
-    self.managed_columns[active_key] = window_id
+    self.pending_resize_id = window_id
+    self.pending_resize_key = active_key
+    self.pending_resize_deadline = time.monotonic() + RESIZE_PHASE_DELAY_MS / 1000
 
   def restore_focused_column(self, key: ColumnKey, window_id: int) -> None:
     if key not in self.managed_columns:
@@ -446,73 +470,6 @@ class FocusColumns:
           log(f"não consegui devolver o foco à janela {restore_id}: {error}")
       elif actual_focus not in (None, window_id, restore_id):
         self.handle_focus(actual_focus)
-
-  def set_column_width_without_resize_animation(
-    self,
-    window_id: int,
-    width: str,
-    restore_id: int,
-  ) -> None:
-    config_path = Path.home() / ".config/niri/config.kdl"
-    try:
-      config_text = config_path.read_text(encoding="utf-8")
-    except OSError as error:
-      log(f"não consegui ler a configuração do Niri: {error}; usando animação normal")
-      self.set_column_width(window_id, width, restore_id)
-      return
-
-    instant_text, replaced = re.subn(
-      r"(?m)^(\s*)window-resize\s*\{[^{}]*\}",
-      r"\1window-resize {\n\1    off\n\1}",
-      config_text,
-      count=1,
-    )
-    if replaced != 1:
-      log("não localizei window-resize na config; usando animação normal")
-      self.set_column_width(window_id, width, restore_id)
-      return
-
-    temporary_path: Path | None = None
-    reload_attempted = False
-    width_applied = False
-    config_restored = True
-    try:
-      with tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=config_path.parent,
-        prefix=".niri-focus-columns-",
-        suffix=".kdl",
-        delete=False,
-      ) as temporary_file:
-        temporary_file.write(instant_text)
-        temporary_path = Path(temporary_file.name)
-      if NIRI_EXECUTABLE is None:
-        raise RuntimeError(NIRI_NOT_FOUND)
-      subprocess.run(  # noqa: S603
-        [NIRI_EXECUTABLE, "validate", "--config", str(temporary_path)],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=3,
-      )
-      reload_attempted = True
-      self.run_niri_action("load-config-file", "--path", str(temporary_path))
-      self.set_column_width(window_id, width, restore_id)
-      width_applied = True
-    except (OSError, subprocess.SubprocessError, RuntimeError) as error:
-      log(f"não consegui aplicar o 2/5 instantâneo: {error}; usando animação normal")
-    finally:
-      if reload_attempted:
-        try:
-          self.run_niri_action("load-config-file", "--path", str(config_path))
-        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
-          log(f"ERRO: não consegui restaurar a configuração normal do Niri: {error}")
-          config_restored = False
-      if temporary_path is not None:
-        temporary_path.unlink(missing_ok=True)
-    if not width_applied and config_restored:
-      self.set_column_width(window_id, width, restore_id)
 
   def column_matches_width(self, window_id: int, width: str) -> bool:
     try:
@@ -630,6 +587,7 @@ class FocusColumns:
     self.pending_focus_id = None
     self.pending_previous_id = None
     self.pending_focus_deadline = None
+    self.cancel_pending_resize()
     actual_focus = self.query_focused_window_id()
     if actual_focus is not None:
       self.focused_id = actual_focus
@@ -735,9 +693,13 @@ def run_event_stream(
   try:
     while process.poll() is None:
       timeout = 0.5
-      deadline = controller.pending_focus_deadline
-      if deadline is not None:
-        timeout = max(0.0, min(timeout, deadline - time.monotonic()))
+      deadlines = (
+        controller.pending_focus_deadline,
+        controller.pending_resize_deadline,
+      )
+      for deadline in deadlines:
+        if deadline is not None:
+          timeout = max(0.0, min(timeout, deadline - time.monotonic()))
       for key, _ in selector.select(timeout=timeout):
         if key.data == "control":
           process_control_message(control_socket, controller)
@@ -752,6 +714,7 @@ def run_event_stream(
         controller.reconcile_focus()
         next_focus_reconcile = time.monotonic() + 0.5
       controller.apply_pending_focus()
+      controller.apply_pending_resize()
     process.wait()
   finally:
     selector.unregister(process.stdout)

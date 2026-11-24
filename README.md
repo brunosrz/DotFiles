@@ -26,11 +26,13 @@ com 3/5 da tela e a coluna adjacente com 2/5; desligar o modo restaura as duas
 para metade. O Niri anima as mudanças entre larguras predefinidas de 40%, 50% e
 60%; uma largura personalizada inicial é normalizada na primeira aplicação.
 Super+Space também mostra no OSD do Noctalia se o modo está ativo ou se voltou
-ao meio a meio. Mudanças rápidas de foco são agrupadas por 180 ms; a coluna
-inativa muda instantaneamente para 2/5, aguarda 140 ms e então a ativa cresce
-para 3/5 com animação de 180 ms. A rolagem horizontal usa 140 ms. Ao desligar o
-modo, as colunas voltam ao meio a meio em sequência e o foco retorna à janela
-ativa antes da troca.
+ao meio a meio. Mudanças rápidas de foco são agrupadas por 180 ms; primeiro a
+coluna inativa anima para 2/5 em 180 ms, aguarda 140 ms e então a ativa cresce
+para 3/5 também em 180 ms. O Niri não permite ajustar a duração por ação, então
+as duas mudanças usam a animação nativa, sem recarregar a configuração durante
+a troca. A rolagem horizontal usa 140 ms.
+Ao desligar o modo, as colunas voltam ao meio a meio em sequência e o foco
+retorna à janela ativa antes da troca.
 Dolphin é o handler XDG para pastas e o portal KDE abre os
 seletores de arquivo do Niri; `xdg-terminal-exec` e `$TERMINAL` apontam para
 Ghostty. VS Code recebe os MIME types de texto e código, incluindo extensões
