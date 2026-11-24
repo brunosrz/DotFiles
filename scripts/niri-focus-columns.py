@@ -20,6 +20,10 @@ ColumnKey = tuple[int, int]
 PRESET_COLUMN_WIDTHS = (0.4, 0.5, 0.6)
 PRESET_WIDTH_TOLERANCE = 0.015
 FOCUS_EVENT_TIMEOUT_SECONDS = 5.0
+FOCUS_SETTLE_DELAY_MS = 180
+RESIZE_ANIMATION_DURATION_MS = 180
+RESIZE_INTER_ANIMATION_GAP_MS = 100
+RESIZE_PHASE_DELAY_MS = RESIZE_ANIMATION_DURATION_MS + RESIZE_INTER_ANIMATION_GAP_MS
 NIRI_EXECUTABLE = shutil.which("niri")
 NOCTALIA_EXECUTABLE = shutil.which("noctalia")
 NIRI_NOT_FOUND = "executável niri não encontrado no PATH"
@@ -43,6 +47,9 @@ class FocusColumns:
     self.suppressed_focus_ids: deque[tuple[int, float]] = deque()
     self.managed_columns: dict[ColumnKey, int] = {}
     self.initialized = False
+    self.pending_focus_id: int | None = None
+    self.pending_previous_id: int | None = None
+    self.pending_focus_deadline: float | None = None
 
   @staticmethod
   def column_key(window: dict[str, Any]) -> ColumnKey | None:
@@ -101,7 +108,7 @@ class FocusColumns:
       self.initialized = True
       self.focused_id = self.focused_from_state()
       self.compositor_focus_id = self.focused_id
-      self.apply_focus_layout(self.focused_id, None)
+      self.handle_focus(self.focused_id)
     else:
       state_focus = self.focused_from_state()
       if self.is_suppressed_focus(state_focus, allow_queued=True):
@@ -224,10 +231,35 @@ class FocusColumns:
     self.focused_id = window_id
     self.compositor_focus_id = window_id
     if window_id is None:
+      self.pending_focus_id = None
+      self.pending_previous_id = None
+      self.pending_focus_deadline = None
+      return
+    if self.pending_focus_id is None:
+      self.pending_previous_id = previous_id
+    self.pending_focus_id = window_id
+    self.pending_focus_deadline = time.monotonic() + FOCUS_SETTLE_DELAY_MS / 1000
+
+  def apply_pending_focus(self) -> None:
+    deadline = self.pending_focus_deadline
+    if deadline is None or time.monotonic() < deadline:
+      return
+    window_id = self.pending_focus_id
+    previous_id = self.pending_previous_id
+    self.pending_focus_id = None
+    self.pending_previous_id = None
+    self.pending_focus_deadline = None
+    if window_id is None:
+      return
+
+    actual_focus = self.query_focused_window_id()
+    if actual_focus is None:
+      return
+    if actual_focus != window_id:
+      self.handle_focus(actual_focus)
       return
 
     self.refresh_windows()
-
     window = self.windows.get(window_id)
     key = self.column_key(window) if window is not None else None
     if key is None:
@@ -235,7 +267,7 @@ class FocusColumns:
     if self.enabled:
       self.apply_focus_layout(window_id, previous_id)
     else:
-      self.restore_workspace(key[0], window_id)
+      self.restore_focused_column(key, window_id)
 
   def find_column_window(self, key: ColumnKey) -> int | None:
     candidates = [
@@ -311,44 +343,92 @@ class FocusColumns:
     if adjacent_key is None:
       return
 
-    pair = {active_key, adjacent_key}
-    self.restore_obsolete_columns(active_key[0], pair, window_id)
     adjacent_id = self.find_column_window(adjacent_key)
     if adjacent_id is None:
       return
 
     self.set_column_width(adjacent_id, "40%", window_id)
+    actual_focus = self.query_focused_window_id()
+    if actual_focus != window_id:
+      if actual_focus is not None:
+        self.handle_focus(actual_focus)
+      return
     self.managed_columns[adjacent_key] = adjacent_id
+    time.sleep(RESIZE_PHASE_DELAY_MS / 1000)
+    actual_focus = self.query_focused_window_id()
+    if actual_focus != window_id:
+      if actual_focus is not None:
+        self.handle_focus(actual_focus)
+      return
     self.set_column_width(window_id, "60%", window_id)
     self.managed_columns[active_key] = window_id
 
-  def restore_obsolete_columns(
-    self,
-    workspace_id: int,
-    keep: set[ColumnKey],
-    restore_focus_id: int,
-  ) -> None:
-    stale = [
-      key for key in self.managed_columns if key[0] == workspace_id and key not in keep
-    ]
-    for key in stale:
-      anchor = self.find_column_window(key)
-      if anchor is not None:
-        self.set_column_width(anchor, "50%", restore_focus_id)
-      self.managed_columns.pop(key, None)
+  def restore_focused_column(self, key: ColumnKey, window_id: int) -> None:
+    if key not in self.managed_columns:
+      return
+    if not self.column_matches_width(window_id, "50%"):
+      self.set_column_width(window_id, "50%", window_id)
+      if self.query_focused_window_id() != window_id:
+        return
+      time.sleep(RESIZE_ANIMATION_DURATION_MS / 1000)
+    self.managed_columns.pop(key, None)
 
   def restore_workspace(self, workspace_id: int, restore_focus_id: int) -> None:
-    for key in list(self.managed_columns):
+    focus_window = self.windows.get(restore_focus_id)
+    focus_key = self.column_key(focus_window) if focus_window is not None else None
+    adjacent_key = (
+      self.adjacent_column(focus_key, None) if focus_key is not None else None
+    )
+    priority = [
+      key
+      for key in (adjacent_key, focus_key)
+      if key is not None and key in self.managed_columns
+    ]
+    remaining = sorted(
+      (
+        key
+        for key in self.managed_columns
+        if key[0] == workspace_id and key not in priority
+      ),
+      key=lambda item: item[1],
+    )
+    keys = [*priority, *remaining]
+    expected_focus_id = restore_focus_id
+    for key in keys:
       if key[0] != workspace_id:
         continue
       anchor = self.find_column_window(key)
-      if anchor is not None:
-        self.set_column_width(anchor, "50%", restore_focus_id)
+      if anchor is None:
+        self.managed_columns.pop(key, None)
+        continue
+      if not self.column_matches_width(anchor, "50%"):
+        if self.query_focused_window_id() != expected_focus_id:
+          return
+        self.focus_window(anchor)
+        if self.query_focused_window_id() != anchor:
+          return
+        expected_focus_id = anchor
+        self.refresh_windows()
+        self.set_column_width(anchor, "50%", anchor)
+        if self.query_focused_window_id() != anchor:
+          return
+        time.sleep(RESIZE_PHASE_DELAY_MS / 1000)
+        if self.query_focused_window_id() != anchor:
+          return
       self.managed_columns.pop(key, None)
 
+    actual_focus = self.query_focused_window_id()
+    if actual_focus == expected_focus_id and actual_focus != restore_focus_id:
+      self.focus_window(restore_focus_id)
+
   def set_column_width(self, window_id: int, width: str, restore_id: int) -> None:
+    if self.column_matches_width(window_id, width):
+      return
     try:
-      if self.query_focused_window_id() != window_id:
+      actual_focus = self.query_focused_window_id()
+      if actual_focus not in (window_id, restore_id):
+        return
+      if actual_focus != window_id:
         self.focus_window(window_id)
       self.refresh_windows()
       if not self.switch_to_preset_width(window_id, width):
@@ -356,11 +436,34 @@ class FocusColumns:
     except (OSError, subprocess.SubprocessError, RuntimeError) as error:
       log(f"não consegui ajustar a coluna da janela {window_id}: {error}")
     finally:
-      if self.query_focused_window_id() != restore_id:
+      actual_focus = self.query_focused_window_id()
+      if actual_focus == window_id and actual_focus != restore_id:
         try:
           self.focus_window(restore_id)
         except (OSError, subprocess.SubprocessError, RuntimeError) as error:
           log(f"não consegui devolver o foco à janela {restore_id}: {error}")
+      elif actual_focus not in (None, window_id, restore_id):
+        self.handle_focus(actual_focus)
+
+  def column_matches_width(self, window_id: int, width: str) -> bool:
+    try:
+      target = float(width.rstrip("%")) / 100
+    except ValueError:
+      return False
+    window = self.windows.get(window_id)
+    layout = window.get("layout", {}) if window is not None else {}
+    tile_size = layout.get("tile_size", [])
+    if not isinstance(tile_size, list) or not tile_size:
+      return False
+    current_width = tile_size[0]
+    if not isinstance(current_width, int | float):
+      return False
+    output_width = self.focused_output_width()
+    return (
+      output_width is not None
+      and output_width > 0
+      and abs(current_width / output_width - target) <= PRESET_WIDTH_TOLERANCE
+    )
 
   def switch_to_preset_width(self, window_id: int, width: str) -> bool:
     try:
@@ -455,6 +558,9 @@ class FocusColumns:
       raise RuntimeError(detail or f"niri msg terminou com {result.returncode}")
 
   def toggle(self) -> None:
+    self.pending_focus_id = None
+    self.pending_previous_id = None
+    self.pending_focus_deadline = None
     actual_focus = self.query_focused_window_id()
     if actual_focus is not None:
       self.focused_id = actual_focus
@@ -559,7 +665,11 @@ def run_event_stream(
   next_focus_reconcile = time.monotonic() + 0.5
   try:
     while process.poll() is None:
-      for key, _ in selector.select(timeout=0.5):
+      timeout = 0.5
+      deadline = controller.pending_focus_deadline
+      if deadline is not None:
+        timeout = max(0.0, min(timeout, deadline - time.monotonic()))
+      for key, _ in selector.select(timeout=timeout):
         if key.data == "control":
           process_control_message(control_socket, controller)
           continue
@@ -572,6 +682,7 @@ def run_event_stream(
       if time.monotonic() >= next_focus_reconcile:
         controller.reconcile_focus()
         next_focus_reconcile = time.monotonic() + 0.5
+      controller.apply_pending_focus()
     process.wait()
   finally:
     selector.unregister(process.stdout)
