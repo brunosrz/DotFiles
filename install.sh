@@ -899,9 +899,9 @@ configure_arch_niri_desktop() {
     run_install_job "Load the WO Mic loopback sound card now" sudo modprobe snd_aloop
   fi
 
-  if command -v wireplumber >/dev/null 2>&1; then
-    backup_and_link "$REPO_DIR/desktop/wireplumber/51-wo-mic.conf" \
-      "$HOME/.config/wireplumber/wireplumber.conf.d/51-wo-mic.conf"
+  if command -v womic >/dev/null 2>&1; then
+    backup_and_link "$REPO_DIR/desktop/alsa/wo-mic.conf" \
+      "$HOME/.config/wo-mic/asound.conf"
   fi
 
   if command -v pipewire-pulse >/dev/null 2>&1 && command -v womic >/dev/null 2>&1; then
