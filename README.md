@@ -21,8 +21,9 @@ Super+2 o navegador Zen, Super+3 VS Code, Super+4 ChatGPT, Super+5 GitDesktop,
 Super+6 Ghostty e Super+7 Mission Center. Ctrl+Shift+Tab também inicia o
 Mission Center. A captura
 de Super sozinho usa keyd e mantém Super como modificador quando combinado com
-outra tecla. Super+Space alterna o modo de foco do Niri: a coluna ativa fica
-com 3/5 da tela e todas as demais colunas ficam com 2/5; desligar o modo
+outra tecla. O modo de foco 3/5–2/5 começa desativado; Super+Space o alterna
+quando a pessoa quiser usar. Com ele ativo, a coluna focada fica com 3/5 da
+tela e todas as demais colunas ficam com 2/5; desligar o modo
 restaura as colunas para metade. O Niri anima as mudanças entre larguras
 predefinidas de 40%, 50% e
 60%; uma largura personalizada inicial é normalizada na primeira aplicação.

@@ -908,10 +908,6 @@ configure_arch_niri_desktop() {
     backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \
       "$HOME/.config/chatgpt-flags.conf"
     run_install_job "Reload user systemd units" systemctl --user daemon-reload
-    if [[ -n "${NIRI_SOCKET:-}" ]]; then
-      run_install_job "Start Niri focus-column layout service" \
-        systemctl --user restart niri-focus-columns.service
-    fi
 
     local vectora_desktop="$HOME/.local/share/applications/company.vectora.vectora.dev.desktop"
     if [[ -f "$vectora_desktop" ]]; then

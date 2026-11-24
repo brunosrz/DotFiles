@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Bruno Soares
-"""Keep the focused Niri column at 3/5 and inactive columns at 2/5."""
+"""Optionally keep the focused Niri column at 3/5 and others at 2/5."""
 
 from __future__ import annotations
 
@@ -36,7 +36,8 @@ def log(message: str) -> None:
 
 class FocusColumns:
   def __init__(self) -> None:
-    self.enabled = True
+    # Start in the standard layout. Super+Space explicitly enables this mode.
+    self.enabled = False
     self.windows: dict[int, dict[str, Any]] = {}
     self.focused_id: int | None = None
     self.suppressed_focus_ids: deque[tuple[int, float]] = deque()
