@@ -4,6 +4,6 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=%h/dotfiles/scripts/niri-focus-columns.py
+ExecStart=/mnt/externo/dev/dotfiles/scripts/niri-focus-columns.py
 Restart=on-failure
 RestartSec=2s

@@ -98,8 +98,9 @@ class FocusColumns:
     self.sync_managed_columns()
     if not self.initialized:
       self.initialized = True
-      self.focused_id = self.focused_from_state()
-      self.handle_focus(self.focused_id)
+      initial_focus = self.focused_from_state()
+      self.focused_id = None
+      self.handle_focus(initial_focus)
     else:
       state_focus = self.focused_from_state()
       if self.is_suppressed_focus(state_focus, allow_queued=True):
