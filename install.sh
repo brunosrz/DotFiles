@@ -1796,6 +1796,23 @@ authenticate_gh_from_dotenv() {
 
 authenticate_gh_from_dotenv
 
+install_gh_stack_extension() {
+  if ! command -v gh >/dev/null 2>&1; then
+    loginfo "gh indisponível; pulando a extensão gh-stack."
+    return 0
+  fi
+
+  if gh extension list 2>/dev/null | awk '$2 == "github/gh-stack" { found = 1 } END { exit !found }'; then
+    logsuccess "Extensão github/gh-stack já instalada; pulando."
+    return 0
+  fi
+
+  run_install_job "Install GitHub CLI extension gh-stack" \
+    gh extension install github/gh-stack
+}
+
+install_gh_stack_extension
+
 # Install the official ChatGPT desktop package on APT systems. The package
 # registers its signed update source during installation.
 install_chatgpt_desktop() {
