@@ -21,6 +21,7 @@ PRESET_COLUMN_WIDTHS = (0.4, 0.5, 0.6)
 PRESET_WIDTH_TOLERANCE = 0.015
 FOCUS_EVENT_TIMEOUT_SECONDS = 5.0
 NIRI_EXECUTABLE = shutil.which("niri")
+NOCTALIA_EXECUTABLE = shutil.which("noctalia")
 NIRI_NOT_FOUND = "executável niri não encontrado no PATH"
 
 
@@ -462,11 +463,13 @@ class FocusColumns:
     self.enabled = not self.enabled
     if self.focused_id is None:
       log("modo " + ("ativado" if self.enabled else "desativado"))
+      self.show_mode_osd()
       return
     window = self.windows.get(self.focused_id)
     key = self.column_key(window) if window is not None else None
     if key is None:
       log("modo " + ("ativado" if self.enabled else "desativado"))
+      self.show_mode_osd()
       return
     if self.enabled:
       self.apply_focus_layout(self.focused_id, None)
@@ -474,6 +477,36 @@ class FocusColumns:
     else:
       self.restore_workspace(key[0], self.focused_id)
       log("modo 3/5-2/5 desativado; colunas restauradas para metade")
+    self.show_mode_osd()
+
+  def show_mode_osd(self) -> None:
+    if NOCTALIA_EXECUTABLE is None:
+      return
+    if self.enabled:
+      message = "Layout 3/5 + 2/5 ativado"
+    else:
+      message = "Layout meio a meio restaurado"
+    payload = json.dumps(
+      {
+        "icon": "layout-columns",
+        "value": message,
+        "inactive": not self.enabled,
+      }
+    )
+    try:
+      result = subprocess.run(  # noqa: S603
+        [NOCTALIA_EXECUTABLE, "msg", "osd-show", payload],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=3,
+      )
+    except (OSError, subprocess.SubprocessError) as error:
+      log(f"não consegui exibir o OSD do Noctalia: {error}")
+      return
+    if result.returncode != 0:
+      detail = result.stderr.strip() or result.stdout.strip()
+      log(f"Noctalia não exibiu o OSD: {detail or result.returncode}")
 
 
 def process_control_message(

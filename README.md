@@ -25,6 +25,8 @@ outra tecla. Super+Space alterna o modo de foco do Niri: a coluna ativa fica
 com 3/5 da tela e a coluna adjacente com 2/5; desligar o modo restaura as duas
 para metade. O Niri anima as mudanças entre larguras predefinidas de 40%, 50% e
 60%; uma largura personalizada inicial é normalizada na primeira aplicação.
+Super+Space também mostra no OSD do Noctalia se o modo está ativo ou se voltou
+ao meio a meio.
 Dolphin é o handler XDG para pastas e o portal KDE abre os
 seletores de arquivo do Niri; `xdg-terminal-exec` e `$TERMINAL` apontam para
 Ghostty. VS Code recebe os MIME types de texto e código, incluindo extensões
