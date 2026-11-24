@@ -532,7 +532,7 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
     adw-gtk-theme breeze-icons less xdg-desktop-portal-kde xdg-terminal-exec
   )
   if [[ "$(uname -m)" == x86_64 ]]; then
-    required_commands+=(linuxtoys winboat)
+    required_commands+=(linuxtoys winboat womic)
   fi
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
@@ -645,6 +645,9 @@ preflight_has_command() {
       ;;
     wvkbd-mobintl)
       [[ "$OP_SYSTEM" == arch ]] && pacman -Q wvkbd >/dev/null 2>&1 && return 0
+      ;;
+    womic)
+      [[ "$OP_SYSTEM" == arch ]] && pacman -Q womic >/dev/null 2>&1 && return 0
       ;;
   esac
   return 1
@@ -813,7 +816,7 @@ install_arch_aur_apps() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   if [[ "$(uname -m)" == x86_64 ]]; then
-    aur_packages+=(linuxtoys-bin winboat-bin)
+    aur_packages+=(linuxtoys-bin winboat-bin womic)
   fi
 
   if ! command -v yay >/dev/null 2>&1; then
