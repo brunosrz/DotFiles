@@ -485,7 +485,7 @@ class FocusColumns:
     if self.enabled:
       message = "Layout 3/5 + 2/5 ativado"
     else:
-      message = "Layout meio a meio restaurado"
+      message = "Layout padrão"
     payload = json.dumps(
       {
         "icon": "layout-columns",
