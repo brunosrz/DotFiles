@@ -924,6 +924,11 @@ configure_arch_niri_desktop() {
 
   configure_arch_zram
 
+  if command -v wireplumber >/dev/null 2>&1; then
+    backup_and_link "$REPO_DIR/desktop/wireplumber/51-wo-mic.conf" \
+      "$HOME/.config/wireplumber/wireplumber.conf.d/51-wo-mic.conf"
+  fi
+
   if command -v noctalia >/dev/null 2>&1; then
     backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
       "$HOME/.config/noctalia/config.toml"
