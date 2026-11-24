@@ -310,7 +310,7 @@ class FocusColumns:
       return None
     return max(candidates, key=lambda item: self.focus_timestamp(item[1]))[0]
 
-  def adjacent_column(
+  def previous_column(
     self,
     active_key: ColumnKey,
     previous_id: int | None,
@@ -321,33 +321,10 @@ class FocusColumns:
     if (
       previous_key is not None
       and previous_key[0] == workspace_id
-      and abs(previous_key[1] - column_index) == 1
+      and previous_key[1] != column_index
     ):
       return previous_key
-
-    neighbors = [
-      key
-      for key in self.managed_and_existing_columns(workspace_id)
-      if abs(key[1] - column_index) == 1
-    ]
-    if not neighbors:
-      return None
-    candidates = [(key, self.find_column_window(key)) for key in neighbors]
-    candidates = [(key, window_id) for key, window_id in candidates if window_id]
-    if not candidates:
-      return None
-    return max(
-      candidates,
-      key=lambda item: self.focus_timestamp(self.windows[item[1]]),
-    )[0]
-
-  def managed_and_existing_columns(self, workspace_id: int) -> list[ColumnKey]:
-    keys = {
-      key
-      for window in self.windows.values()
-      if (key := self.column_key(window)) is not None and key[0] == workspace_id
-    }
-    return sorted(keys)
+    return None
 
   def sync_managed_columns(self) -> None:
     updated: dict[ColumnKey, int] = {}
@@ -370,21 +347,15 @@ class FocusColumns:
     if active_key is None:
       return
 
-    adjacent_key = self.adjacent_column(active_key, previous_id)
-    if adjacent_key is None:
-      return
-
-    adjacent_id = self.find_column_window(adjacent_key)
-    if adjacent_id is None:
-      return
-
-    self.set_column_width(adjacent_id, "40%", window_id)
-    actual_focus = self.query_focused_window_id()
-    if actual_focus != window_id:
-      if actual_focus is not None:
-        self.handle_focus(actual_focus)
-      return
-    self.managed_columns[adjacent_key] = adjacent_id
+    previous_key = self.previous_column(active_key, previous_id)
+    if previous_key is not None and previous_id is not None:
+      self.set_column_width(previous_id, "40%", window_id)
+      actual_focus = self.query_focused_window_id()
+      if actual_focus != window_id:
+        if actual_focus is not None:
+          self.handle_focus(actual_focus)
+        return
+      self.managed_columns[previous_key] = previous_id
     self.pending_resize_id = window_id
     self.pending_resize_key = active_key
     self.pending_resize_deadline = time.monotonic() + RESIZE_PHASE_DELAY_MS / 1000
@@ -402,13 +373,8 @@ class FocusColumns:
   def restore_workspace(self, workspace_id: int, restore_focus_id: int) -> None:
     focus_window = self.windows.get(restore_focus_id)
     focus_key = self.column_key(focus_window) if focus_window is not None else None
-    adjacent_key = (
-      self.adjacent_column(focus_key, None) if focus_key is not None else None
-    )
     priority = [
-      key
-      for key in (adjacent_key, focus_key)
-      if key is not None and key in self.managed_columns
+      key for key in (focus_key,) if key is not None and key in self.managed_columns
     ]
     remaining = sorted(
       (
