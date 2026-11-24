@@ -142,6 +142,59 @@ class FocusColumns:
       self.suppressed_focus_ids.clear()
       self.handle_focus(window_id)
 
+  @staticmethod
+  def query_niri_json(*arguments: str) -> object | None:
+    if NIRI_EXECUTABLE is None:
+      return None
+    try:
+      result = subprocess.run(  # noqa: S603
+        [NIRI_EXECUTABLE, "msg", "--json", *arguments],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=3,
+      )
+      return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+      return None
+
+  def query_focused_window_id(self) -> int | None:
+    window = self.query_niri_json("focused-window")
+    if not isinstance(window, dict):
+      return None
+    window = cast("dict[str, Any]", window)
+    window_id = window.get("id")
+    return window_id if isinstance(window_id, int) else None
+
+  def refresh_windows(self) -> bool:
+    windows = self.query_niri_json("windows")
+    if not isinstance(windows, list):
+      return False
+    updated: dict[int, dict[str, Any]] = {}
+    for item in cast("list[object]", windows):
+      if not isinstance(item, dict):
+        continue
+      window = cast("dict[str, Any]", item)
+      window_id = window.get("id")
+      if isinstance(window_id, int):
+        updated[window_id] = window
+    self.windows = updated
+    self.sync_managed_columns()
+    return True
+
+  def reconcile_focus(self) -> None:
+    actual_focus = self.query_focused_window_id()
+    if actual_focus is None:
+      return
+    self.compositor_focus_id = actual_focus
+    if self.is_suppressed_focus(actual_focus, allow_queued=True):
+      return
+    if self.suppressed_focus_ids:
+      self.suppressed_focus_ids.clear()
+    if actual_focus != self.focused_id:
+      self.refresh_windows()
+      self.handle_focus(actual_focus)
+
   def is_suppressed_focus(
     self,
     window_id: object,
@@ -171,6 +224,8 @@ class FocusColumns:
     self.compositor_focus_id = window_id
     if window_id is None:
       return
+
+    self.refresh_windows()
 
     window = self.windows.get(window_id)
     key = self.column_key(window) if window is not None else None
@@ -291,16 +346,16 @@ class FocusColumns:
       self.managed_columns.pop(key, None)
 
   def set_column_width(self, window_id: int, width: str, restore_id: int) -> None:
-    original_focus = self.compositor_focus_id
     try:
-      if original_focus != window_id:
+      if self.query_focused_window_id() != window_id:
         self.focus_window(window_id)
+      self.refresh_windows()
       if not self.switch_to_preset_width(window_id, width):
         self.run_niri_action("set-column-width", width)
     except (OSError, subprocess.SubprocessError, RuntimeError) as error:
       log(f"não consegui ajustar a coluna da janela {window_id}: {error}")
     finally:
-      if original_focus is not None and original_focus != window_id:
+      if self.query_focused_window_id() != restore_id:
         try:
           self.focus_window(restore_id)
         except (OSError, subprocess.SubprocessError, RuntimeError) as error:
@@ -367,7 +422,9 @@ class FocusColumns:
     return float(width) if isinstance(width, int | float) else None
 
   def focus_window(self, window_id: int) -> None:
-    if self.compositor_focus_id == window_id:
+    actual_focus = self.query_focused_window_id()
+    self.compositor_focus_id = actual_focus
+    if actual_focus == window_id:
       return
     self.is_suppressed_focus(None)
     self.suppressed_focus_ids.append(
@@ -397,6 +454,11 @@ class FocusColumns:
       raise RuntimeError(detail or f"niri msg terminou com {result.returncode}")
 
   def toggle(self) -> None:
+    actual_focus = self.query_focused_window_id()
+    if actual_focus is not None:
+      self.focused_id = actual_focus
+      self.compositor_focus_id = actual_focus
+      self.refresh_windows()
     self.enabled = not self.enabled
     if self.focused_id is None:
       log("modo " + ("ativado" if self.enabled else "desativado"))
@@ -461,6 +523,7 @@ def run_event_stream(
 
   selector.register(process.stdout, selectors.EVENT_READ, "events")
   buffer = bytearray()
+  next_focus_reconcile = time.monotonic() + 0.5
   try:
     while process.poll() is None:
       for key, _ in selector.select(timeout=0.5):
@@ -473,6 +536,9 @@ def run_event_stream(
           buffer = process_event_lines(buffer, controller)
         else:
           break
+      if time.monotonic() >= next_focus_reconcile:
+        controller.reconcile_focus()
+        next_focus_reconcile = time.monotonic() + 0.5
     process.wait()
   finally:
     selector.unregister(process.stdout)
