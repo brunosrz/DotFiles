@@ -64,9 +64,12 @@ gera um tema Freedesktop com ícones MIME a partir do `globs2` do sistema:
 python3 themes/min-symbols/symbols/build_theme.py
 ```
 
-O gerador cria links relativos para os SVGs locais e não substitui arquivos ou
-links existentes. A especificação Freedesktop seleciona principalmente por
-tipo MIME, então associações exclusivas como `package.json` e ícones de pastas
+O gerador copia os SVGs para o tema Freedesktop em vez de usar links
+simbólicos. Isso mantém os ícones legíveis em sistemas de arquivos como NTFS,
+onde o Git pode materializar links como texto quando `core.symlinks=false`. O
+gerador corrige esses marcadores de link conhecidos e preserva outros arquivos
+modificados. A especificação Freedesktop seleciona principalmente por tipo
+MIME, então associações exclusivas como `package.json` e ícones de pastas
 nomeadas do VS Code não podem ser reproduzidos exatamente sem alterar a base
 MIME do sistema. O ícone de pasta genérico Symbols é aplicado; os ícones que o
 tema não fornece continuam vindo dos temas herdados.

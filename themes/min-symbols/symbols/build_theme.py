@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parent
 THEME = ROOT / "linux"
@@ -18,7 +20,7 @@ GLOBS = MIME_ROOT / "globs2"
 ALIASES = MIME_ROOT / "aliases"
 
 
-def abort(message: str) -> None:
+def abort(message: str) -> NoReturn:
   print(message, file=sys.stderr)
   sys.exit(1)
 
@@ -32,16 +34,23 @@ def icon_source(name: str) -> Path | None:
   return source if source.is_file() else None
 
 
-def ensure_link(target: Path, source: Path) -> None:
+def ensure_icon_file(target: Path, source: Path) -> None:
   target.parent.mkdir(parents=True, exist_ok=True)
-  link = Path(os.path.relpath(source, target.parent))
+  relative_source = os.path.relpath(source, target.parent)
   if target.is_symlink():
-    if target.readlink() == link:
+    if target.resolve() != source.resolve():
+      abort(f"Refusing to replace existing link: {target}")
+    target.unlink()
+  elif target.exists():
+    if not target.is_file():
+      abort(f"Refusing to replace non-file icon: {target}")
+    if target.read_bytes() == source.read_bytes():
       return
-    abort(f"Refusing to replace existing link: {target}")
-  if target.exists():
-    abort(f"Refusing to replace existing file: {target}")
-  target.symlink_to(link)
+    # Git checks out symlinks as plain path-text files on filesystems such as
+    # NTFS when core.symlinks=false. Replace only that known broken form.
+    if target.read_text(errors="replace") != relative_source:
+      abort(f"Refusing to replace modified icon: {target}")
+  shutil.copy2(source, target)
 
 
 def mime_icon_name(mime_type: str) -> str:
@@ -85,7 +94,7 @@ def install_mime_icons(icon_by_mime: dict[str, tuple[int, str]]) -> None:
     source = icon_source(icon_name)
     if source:
       target = THEME / "scalable" / "mimetypes" / mime_icon_name(mime_type)
-      ensure_link(target, source)
+      ensure_icon_file(target, source)
 
 
 def install_alias_icons(icon_by_mime: dict[str, tuple[int, str]]) -> None:
@@ -102,7 +111,7 @@ def install_alias_icons(icon_by_mime: dict[str, tuple[int, str]]) -> None:
     source = icon_source(icon_name)
     if source:
       target = THEME / "scalable" / "mimetypes" / mime_icon_name(alias)
-      ensure_link(target, source)
+      ensure_icon_file(target, source)
 
 
 def install_folder_icons() -> None:
@@ -110,7 +119,7 @@ def install_folder_icons() -> None:
   if not folder_icon:
     abort("Symbols folder icon is missing")
   for name in ("folder.svg", "inode-directory.svg"):
-    ensure_link(THEME / "scalable" / "places" / name, folder_icon)
+    ensure_icon_file(THEME / "scalable" / "places" / name, folder_icon)
 
 
 def write_index() -> None:
@@ -154,7 +163,7 @@ def main() -> None:
   install_alias_icons(icon_by_mime)
   install_folder_icons()
   write_index()
-  print(f"Generated {len(icon_by_mime)} MIME icons in {THEME}")
+  print(f"Generated {len(icon_by_mime)} MIME icons and folder icons in {THEME}")
 
 
 if __name__ == "__main__":
