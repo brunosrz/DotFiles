@@ -27,11 +27,10 @@ restaura as colunas para metade. O Niri anima as mudanças entre larguras
 predefinidas de 40%, 50% e
 60%; uma largura personalizada inicial é normalizada na primeira aplicação.
 Super+Space também mostra no OSD do Noctalia se o modo está ativo ou se voltou
-ao meio a meio. Mudanças rápidas de foco são agrupadas por 180 ms; a coluna que
-perdeu o foco anima para 2/5 em 180 ms, aguarda 140 ms e então a nova coluna
-ativa cresce para 3/5 também em 180 ms. O Niri não permite ajustar a duração por
-ação, então as duas mudanças usam a animação nativa, sem recarregar a
-configuração durante a troca. A rolagem horizontal usa 140 ms.
+ao meio a meio. Mudanças rápidas de foco são agrupadas por 50 ms; a nova coluna
+ativa anima para 3/5 primeiro. Depois de 300 ms sem outra troca, todas as demais
+colunas da área de trabalho são ajustadas instantaneamente para 2/5. A rolagem
+horizontal usa 140 ms.
 Ao desligar o modo, as colunas voltam ao meio a meio em sequência e o foco
 retorna à janela ativa antes da troca.
 Dolphin é o handler XDG para pastas e o portal KDE abre os
