@@ -72,8 +72,6 @@ source "$REPO_DIR/scripts/lib/install-platform.sh"
 source "$REPO_DIR/scripts/lib/install-python.sh"
 
 python_failure=""
-skipped_install_jobs=""
-LAST_INSTALL_JOB_SKIPPED=0
 
 export BUN_INSTALL="$HOME/.bun"
 export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
@@ -100,7 +98,6 @@ add_install_path() {
 run_install_job() {
   local label=$1 status
   shift
-  LAST_INSTALL_JOB_SKIPPED=0
 
   if declare -F sudo >/dev/null 2>&1; then
     export -f sudo
@@ -108,16 +105,10 @@ run_install_job() {
   if declare -F run_install_privileged >/dev/null 2>&1; then
     export -f run_install_privileged
   fi
-  if "$REPO_DIR/scripts/dotjob" run "$label" -- "$@"; then
+  if "$@"; then
     return 0
   else
     status=$?
-  fi
-
-  if (( status == 125 )); then
-    skipped_install_jobs+="${skipped_install_jobs:+$'\n'}$label"
-    LAST_INSTALL_JOB_SKIPPED=1
-    return 0
   fi
 
   logerror "Job de instalação '$label' falhou (código $status)."
@@ -689,10 +680,6 @@ install_priority_flatpaks() {
   run_install_job "Configure Flathub for priority apps" \
     flatpak remote-add --user --if-not-exists flathub \
     https://flathub.org/repo/flathub.flatpakrepo
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Configuração inicial do Flathub pulada; aplicativos restantes continuam."
-    return 0
-  fi
 
   for flatpak_app in "${priority_flatpak_apps[@]}"; do
     # Arch prefers the AUR build of VS Code when it was installed successfully.
@@ -719,16 +706,8 @@ install_arch_aur_helper() {
     return 0
   fi
 
-  if run_install_job "Install Arch AUR build prerequisites" \
-    sudo pacman -Syu --needed git base-devel; then
-    :
-  else
-    return $?
-  fi
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Pré-requisitos do AUR pulados; instalação do Yay também será pulada."
-    return 0
-  fi
+  run_install_job "Install Arch AUR build prerequisites" \
+    sudo pacman -Syu --needed git base-devel || return $?
   if ! command -v makepkg >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
     loginfo "makepkg ou Git indisponível; pulando a instalação do Yay/AUR."
     return 0
@@ -745,12 +724,6 @@ install_arch_aur_helper() {
     rm -rf -- "$build_dir"
     return "$status"
   fi
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    rm -rf -- "$build_dir"
-    loginfo "Instalação do Yay pulada; pacotes AUR também serão pulados."
-    return 0
-  fi
-
   loginfo "Construindo Yay como usuário normal (makepkg nunca roda como root)..."
   if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
     # shellcheck disable=SC2016 # $1 is expanded by the child Bash.
@@ -776,8 +749,6 @@ install_arch_aur_helper() {
 
   if command -v yay >/dev/null 2>&1; then
     logsuccess "Yay instalado e disponível no PATH."
-  elif (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Instalação do Yay pulada; pacotes AUR também serão pulados."
   else
     logerror "Yay terminou sem disponibilizar o comando yay."
     return 1
@@ -866,9 +837,6 @@ configure_arch_snapd() {
   fi
 
   run_install_job "Enable Snap socket" sudo systemctl enable --now snapd.socket
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Ativação do socket Snap pulada."
-  fi
 
   if [[ -L /snap ]] && [[ "$(readlink /snap)" == /var/lib/snapd/snap ]]; then
     logsuccess "Compatibilidade com snaps classic já configurada."
@@ -895,10 +863,6 @@ configure_arch_zram() {
     backup="$target.bak.$(date '+%Y%m%d-%H%M%S')"
     run_install_job "Back up the current zram-generator configuration" \
       sudo cp -a -- "$target" "$backup"
-    if (( LAST_INSTALL_JOB_SKIPPED )); then
-      loginfo "Backup do zram-generator pulado; mantendo a configuração atual."
-      return 0
-    fi
     loginfo "Configuração anterior do zram salva em $backup."
   fi
 
@@ -906,11 +870,7 @@ configure_arch_zram() {
   run_install_job "Configure 12 GiB zram on Arch" \
     bash -c 'set -e; source=$1; target=$2; temporary="$target.dotfiles-tmp"; sudo install -D -m 0644 "$source" "$temporary"; sudo mv -fT "$temporary" "$target"' \
     dotfiles-zram "$source" "$target"
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Configuração do zram pulada; mantendo o tamanho atual."
-  else
-    logsuccess "zram configurado para 12 GiB; reinicie para aplicar."
-  fi
+  logsuccess "zram configurado para 12 GiB; reinicie para aplicar."
 }
 
 configure_arch_niri_desktop() {
@@ -963,19 +923,9 @@ configure_arch_niri_desktop() {
         if [[ -e "$keyd_config" || -L "$keyd_config" ]]; then
           run_install_job "Back up the current keyd configuration" \
             sudo cp -a "$keyd_config" "$keyd_config.bak"
-          if (( LAST_INSTALL_JOB_SKIPPED )); then
-            loginfo "Backup do keyd pulado; mantendo o mapeamento atual do teclado."
-            keyd_config=
-          fi
         fi
-        if [[ -n "$keyd_config" ]]; then
-          run_install_job "Configure Super tap to open the Noctalia launcher" \
-            sudo install -D -m 0644 "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"
-          if (( LAST_INSTALL_JOB_SKIPPED )); then
-            loginfo "Configuração do keyd pulada; mantendo o mapeamento atual do teclado."
-            keyd_config=
-          fi
-        fi
+        run_install_job "Configure Super tap to open the Noctalia launcher" \
+          sudo install -D -m 0644 "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"
       fi
       if [[ -n "$keyd_config" ]]; then
         run_install_job "Enable the keyd keyboard remapping service" \
@@ -1024,24 +974,12 @@ configure_arch_niri_desktop() {
       mkdir -p "$BACKUP_DIR/system/greetd"
       run_install_job "Back up the current greetd configuration" \
         sudo cp -a "$greetd_config" "$BACKUP_DIR/system/greetd/config.toml"
-      if (( LAST_INSTALL_JOB_SKIPPED )); then
-        loginfo "Backup do greetd pulado; mantendo a tela de login atual."
-        return 0
-      fi
       run_install_job "Set ownership of the greetd backup" \
         sudo chown "$(id -u):$(id -g)" "$BACKUP_DIR/system/greetd/config.toml"
-      if (( LAST_INSTALL_JOB_SKIPPED )); then
-        loginfo "Ajuste de permissões do backup pulado; mantendo a tela de login atual."
-        return 0
-      fi
     fi
     run_install_job "Configure Noctalia Greeter to start Niri" \
       sudo install -D -m 0644 "$REPO_DIR/desktop/greetd/config.toml" \
       "$greetd_config"
-    if (( LAST_INSTALL_JOB_SKIPPED )); then
-      loginfo "Configuração do greetd pulada; mantendo a tela de login atual."
-      return 0
-    fi
   else
     logsuccess "greetd já está configurado para abrir Niri pelo Noctalia Greeter."
   fi
@@ -1049,18 +987,11 @@ configure_arch_niri_desktop() {
   if (( ! greeter_config_existed )); then
     run_install_job "Initialize Noctalia Greeter system state" \
       sudo noctalia-greeter-apply-appearance --setup-system
-    if (( LAST_INSTALL_JOB_SKIPPED )); then
-      loginfo "Inicialização do Noctalia Greeter pulada; mantendo a tela de login atual."
-      return 0
-    fi
 
     if getent passwd greeter >/dev/null 2>&1; then
       run_install_job "Set ABNT2 layout for Noctalia login screen" \
         sudo install -o root -g greeter -m 0640 \
         "$REPO_DIR/desktop/greetd/greeter.toml" "$greeter_config"
-      if (( LAST_INSTALL_JOB_SKIPPED )); then
-        loginfo "Configuração ABNT2 do login pulada; o Greeter manterá o layout padrão."
-      fi
     fi
   else
     loginfo "Configuração existente do Noctalia Greeter preservada."
@@ -1073,10 +1004,11 @@ configure_arch_niri_desktop() {
     loginfo "Desativando $display_manager_unit no próximo boot para usar Noctalia Greeter."
     run_install_job "Disable previous display manager for next boot" \
       sudo systemctl disable "$display_manager_unit"
-    if (( LAST_INSTALL_JOB_SKIPPED )); then
-      loginfo "Troca do gerenciador de login pulada; greetd não será habilitado."
-      return 0
-    fi
+  fi
+
+  if [[ "$(systemctl is-enabled greetd.service 2>/dev/null || true)" == enabled ]]; then
+    logsuccess "Noctalia Greeter já está habilitado para o próximo boot."
+    return 0
   fi
 
   run_install_job "Enable Noctalia Greeter for next boot" \
@@ -1228,16 +1160,7 @@ install_claude_desktop() {
       "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" |
       sudo tee /etc/apt/sources.list.d/claude-desktop.list >/dev/null
   ' dotfiles-claude-desktop-repository
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Repositório do Claude Desktop pulado; instalação do app também será pulada."
-    return 0
-  fi
-
   run_install_job "APT index update for Claude Desktop" sudo apt-get update
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Atualização APT do Claude Desktop pulada; instalação do app também será pulada."
-    return 0
-  fi
 
   if dpkg-query -W -f='${db:Status-Abbrev}' claude-desktop 2>/dev/null | grep -q '^ii'; then
     logsuccess "Claude Desktop já instalado; pulando."
@@ -1563,11 +1486,7 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]] &&
   if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
     if run_install_job "Enable OmniRoute tray autostart" \
       omniroute autostart enable; then
-      if (( LAST_INSTALL_JOB_SKIPPED )); then
-        loginfo "Configuração de inicialização do OmniRoute foi pulada."
-      else
-        logsuccess "OmniRoute iniciará na bandeja ao entrar na sessão gráfica."
-      fi
+      logsuccess "OmniRoute iniciará na bandeja ao entrar na sessão gráfica."
     else
       loginfo "Não foi possível configurar o tray do OmniRoute; continuando."
     fi
@@ -2128,11 +2047,7 @@ else
     if [[ "$current_shell" != "$zsh_path" ]]; then
       if run_install_job "Set Zsh as the default login shell" \
         run_install_privileged "$OP_SYSTEM" chsh -s "$zsh_path" "$(id -un)"; then
-        if (( LAST_INSTALL_JOB_SKIPPED )); then
-          loginfo "Troca para Zsh pulada; o restante das configurações continuará."
-        else
-          logsuccess "Zsh definido como shell de login."
-        fi
+        logsuccess "Zsh definido como shell de login."
       else
         loginfo "Não foi possível definir Zsh como shell de login; o restante das configurações continuará."
       fi
@@ -2258,9 +2173,7 @@ backup_and_link "$REPO_DIR/fastfetch" "$HOME/.config/fastfetch"
 if [[ "$OP_SYSTEM" == arch ]]; then
   run_install_job "Install Min Symbols theme and Arch desktop defaults" \
     bash "$REPO_DIR/themes/min-symbols/install.sh" --link
-  if (( LAST_INSTALL_JOB_SKIPPED )); then
-    loginfo "Instalação do tema Min Symbols pulada; mantendo o tema atual."
-  elif command -v noctalia >/dev/null 2>&1; then
+  if command -v noctalia >/dev/null 2>&1; then
     if noctalia msg config-reload >/dev/null 2>&1 &&
       noctalia msg templates-apply >/dev/null 2>&1; then
       logsuccess "Templates Min Symbols aplicados pelo Noctalia."
@@ -2366,24 +2279,16 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" && -z "$python_failure" ]]; then
 
   for development_tool in python pyright ruff; do
     if [[ ! -x "$REPO_DIR/.venv/bin/$development_tool" ]]; then
-      if [[ -n "$skipped_install_jobs" ]]; then
-        loginfo "Development tool missing after skipped job: $REPO_DIR/.venv/bin/$development_tool"
-      else
-        logerror "Development tool not found: $REPO_DIR/.venv/bin/$development_tool"
-        exit 1
-      fi
+      logerror "Development tool not found: $REPO_DIR/.venv/bin/$development_tool"
+      exit 1
     fi
   done
 fi
 
 for required_command in "${required_commands[@]}"; do
   if ! preflight_has_command "$required_command"; then
-    if [[ -n "$skipped_install_jobs" ]]; then
-      loginfo "Comando ausente após job pulado: $required_command"
-    else
-      logerror "Comando obrigatório não encontrado: $required_command"
-      exit 1
-    fi
+    logerror "Comando obrigatório não encontrado: $required_command"
+    exit 1
   fi
 done
 
@@ -2414,22 +2319,9 @@ if [[ -n "$python_failure" ]]; then
   exit 1
 fi
 
-if [[ -n "$skipped_install_jobs" ]]; then
-  loginfo "Instalação concluída com etapas puladas:"
-  while IFS= read -r skipped_job; do
-    [[ -n "$skipped_job" ]] && loginfo "  - $skipped_job"
-  done <<< "$skipped_install_jobs"
-fi
-
-if [[ -n "$skipped_install_jobs" ]]; then
-  printf '\n%s\n' \
-    "Instalação concluída com etapas ignoradas." \
-    "Confira os itens pulados e os comandos ausentes nos logs acima."
-else
-  printf '\n%s\n' \
-    "Instalação automática concluída." \
-    "Abra um novo terminal para carregar o Zsh e os novos caminhos."
-fi
+printf '\n%s\n' \
+  "Instalação automática concluída." \
+  "Abra um novo terminal para carregar o Zsh e os novos caminhos."
 
 if [[ -d "$BACKUP_DIR" ]]; then
   loginfo "Backups salvos em $BACKUP_DIR"

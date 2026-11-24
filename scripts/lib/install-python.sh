@@ -141,10 +141,6 @@ configure_install_python() {
   PYTHON_SETUP_STEP="Install Python $python_version"
   run_install_job "Install Python $python_version" \
     pyenv install --skip-existing "$python_version" || return $?
-  if [[ "${LAST_INSTALL_JOB_SKIPPED:-0}" == 1 ]]; then
-    loginfo "Python runtime install skipped; pulando Python-specific setup."
-    return 0
-  fi
   PYTHON_SETUP_STEP="Select global Python $python_version"
   pyenv global "$python_version" || return $?
 

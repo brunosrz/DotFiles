@@ -208,13 +208,6 @@ termina com erro. Isso significa que a instalação ficou incompleta. Outras
 falhas interrompem o instalador imediatamente. Corrija a causa antes de tentar
 novamente; o script não desfaz as alterações automaticamente.
 
-As etapas demoradas do instalador são controláveis por `scripts/dotjob`. Em
-outro terminal, use `scripts/dotjob status` para ver a etapa ativa e
-`scripts/dotjob skip` para interrompê-la e continuar. Se o instalador estiver
-rodando no mesmo ambiente desta conversa, você também pode enviar `skip` no chat
-para que o agente acione o controlador. Um item pulado pode deixar dependências
-ausentes; o instalador informa as etapas que não concluiu.
-
 O instalador também ativa as verificações de pre-commit deste checkout, a menos
 que precise preservar uma configuração de hooks existente. Um clone simples não
 ativa os hooks do Git. Em uma instalação existente, execute

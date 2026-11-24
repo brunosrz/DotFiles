@@ -29,10 +29,6 @@ Preserve as preferências pessoais e mantenha as alterações focadas na tarefa.
   não dispare sincronizações, uploads, SSH, filas, alterações remotas nem
   recargas em produção: essas ações precisam de autorização para a tarefa.
   Prefira verificações isoladas.
-- Durante uma instalação ativa, `scripts/dotjob status` mostra o job atual e
-  `scripts/dotjob skip` interrompe somente esse job. Se o usuário enviar
-  “skip” no chat enquanto a instalação estiver rodando neste mesmo ambiente,
-  acione o controlador em vez de encerrar o instalador inteiro.
 - Preserve o trabalho que não pertence à tarefa. Remova somente artefatos,
   processos, branches e worktrees temporários criados para ela, preservando
   primeiro qualquer trabalho útil.
