@@ -928,8 +928,6 @@ configure_arch_niri_desktop() {
       "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
     backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
       "$HOME/.config/systemd/user/noctalia.service"
-    backup_and_link "$REPO_DIR/desktop/niri/niri-focus-columns.service" \
-      "$HOME/.config/systemd/user/niri-focus-columns.service"
     backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \
       "$HOME/.config/chatgpt-flags.conf"
     run_install_job "Reload user systemd units" systemctl --user daemon-reload

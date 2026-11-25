@@ -57,7 +57,7 @@ environment {
 }
 
 // Keep the shell supervised and restart it after crashes or OOM events.
-spawn-at-startup "sh" "-lc" "export QT_QPA_PLATFORMTHEME=qt6ct && systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE NIRI_SOCKET QT_QPA_PLATFORMTHEME && dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME && systemctl --user restart noctalia.service niri-focus-columns.service"
+spawn-at-startup "sh" "-lc" "export QT_QPA_PLATFORMTHEME=qt6ct && systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE NIRI_SOCKET QT_QPA_PLATFORMTHEME && dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME && systemctl --user restart noctalia.service"
 
 window-rule {
     match app-id="dev.noctalia.Noctalia"
@@ -86,9 +86,8 @@ binds {
     Mod+T { spawn "ghostty"; }
     Mod+E { spawn "dolphin"; }
     Mod+V { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
-    // keyd maps a tap on Super to Super+F1; the real Super+Space remains distinct.
+    // keyd maps a tap on Super to Super+F1 to open the launcher.
     Mod+F1 { spawn-sh "noctalia msg panel-toggle launcher"; }
-    Mod+Space { spawn-sh "$HOME/dotfiles/scripts/niri-focus-columns.py --toggle"; }
     Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
     Mod+Shift+Comma { spawn-sh "noctalia msg settings-toggle"; }
     Ctrl+Shift+Tab { spawn "flatpak" "run" "io.missioncenter.MissionCenter"; }

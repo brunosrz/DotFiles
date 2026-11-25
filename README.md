@@ -21,20 +21,8 @@ Super+2 o navegador Zen, Super+3 VS Code, Super+4 ChatGPT, Super+5 GitDesktop,
 Super+6 Ghostty e Super+7 Mission Center. Ctrl+Shift+Tab também inicia o
 Mission Center. A captura
 de Super sozinho usa keyd e mantém Super como modificador quando combinado com
-outra tecla. Super+Space percorre três modos: padrão, foco 3/5–2/5 e foco 1/1;
-o próximo toque após 1/1 volta ao padrão. No modo 3/5–2/5, a coluna focada fica
-com 3/5 da tela e todas as demais colunas da área de trabalho ficam com 2/5.
-No modo 1/1, somente a coluna focada é ajustada para ocupar a tela inteira;
-as demais mantêm a largura atual. Ao trocar de janela, apenas a nova coluna
-focada passa a 1/1, sem reduzir a anterior. Voltar ao modo padrão restaura as
-colunas gerenciadas para metade. O Niri anima as mudanças entre
-larguras predefinidas de 40%, 50% e 60%; a largura de 100% é aplicada
-diretamente. Uma largura personalizada inicial é normalizada na primeira
-aplicação. O atalho também mostra o modo atual no OSD do Noctalia. Mudanças
-rápidas de foco são agrupadas por 50 ms; a nova coluna ativa anima para 3/5
-primeiro. Depois de 300 ms sem outra troca, todas as demais colunas da área de
-trabalho são ajustadas instantaneamente para 2/5. A rolagem horizontal usa
-140 ms. Ao voltar ao modo padrão, o foco permanece na janela ativa.
+outra tecla. Super+Space fica sem atalho nesta configuração; o modo customizado
+de redimensionamento de colunas foi removido.
 Dolphin é o handler XDG para pastas e o portal KDE abre os
 seletores de arquivo do Niri; `xdg-terminal-exec` e `$TERMINAL` apontam para
 Ghostty. VS Code recebe os MIME types de texto e código, incluindo extensões
