@@ -1,0 +1,108 @@
+# Umbriel compositor setup for the Noctalia desktop session.
+[general]
+autostart = ["systemctl --user restart noctalia.service"]
+mod_key = "Super"
+xwayland = true
+
+[input.keyboard]
+layout = "br"
+variant = "abnt2"
+numlock_toggle = true
+
+[input.touchpad]
+tap = true
+natural_scroll = true
+
+[layout]
+mode = "scrolling"
+gap = 8
+extent_presets = [0.4, 0.5, 0.6]
+
+[layout.scrolling]
+default_extent_fraction = 0.5
+
+[appearance]
+prefer_no_csd = true
+
+[appearance.blur]
+enabled = true
+optimized = true
+passes = 2
+radius = 3
+noise = 0.02
+brightness = 0.9
+contrast = 0.9
+saturation = 1.1
+
+[keybinds]
+# Umbriel supports a modifier-only binding; tapping Super opens Noctalia.
+"Mod" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false }
+"Mod+Return" = { action = "spawn ghostty", repeat = false }
+"Mod+T" = { action = "spawn ghostty", repeat = false }
+"Mod+E" = { action = "spawn dolphin", repeat = false }
+"Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
+"Mod+S" = { action = "spawn noctalia msg panel-toggle control-center", repeat = false }
+"Mod+Shift+Comma" = { action = "spawn noctalia msg settings-toggle", repeat = false }
+"Ctrl+Shift+Tab" = { action = "spawn flatpak run io.missioncenter.MissionCenter", repeat = false }
+"Alt+Tab" = "spawn noctalia msg window-switcher hold"
+"Alt+Shift+Tab" = "spawn noctalia msg window-switcher hold reverse"
+"Mod+Q" = { action = "window-close", repeat = false }
+"Mod+Escape" = "session-quit"
+
+# App shortcuts match the Niri profile; digits open pinned applications.
+"Mod+1" = { action = "spawn dolphin", repeat = false }
+"Mod+2" = { action = "spawn flatpak run app.zen_browser.zen", repeat = false }
+"Mod+3" = { action = "spawn code", repeat = false }
+"Mod+4" = { action = "spawn chatgpt", repeat = false }
+"Mod+5" = { action = "spawn gtk-launch gitdesktop", repeat = false }
+"Mod+6" = { action = "spawn ghostty", repeat = false }
+"Mod+7" = { action = "spawn flatpak run io.missioncenter.MissionCenter", repeat = false }
+
+# Window focus and movement.
+"Mod+Left" = "window-focus-left"
+"Mod+Down" = "window-focus-down"
+"Mod+Up" = "window-focus-up"
+"Mod+Right" = "window-focus-right"
+"Mod+H" = "window-focus-left"
+"Mod+J" = "window-focus-down"
+"Mod+K" = "window-focus-up"
+"Mod+L" = "window-focus-right"
+"Mod+F1" = "window-focus-next"
+"Shift+WheelUp" = "window-focus-left"
+"Shift+WheelDown" = "window-focus-right"
+"Mod+Shift+Left" = "column-move-left"
+"Mod+Shift+Down" = "window-move-down"
+"Mod+Shift+Up" = "window-move-up"
+"Mod+Shift+Right" = "column-move-right"
+"Mod+F" = { action = "window-toggle-maximize-to-edges", repeat = false }
+"Mod+Shift+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+O" = { action = "overview-toggle", repeat = false }
+
+# Noctalia screenshot, audio, and brightness utilities.
+"Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Ctrl+Print" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+"Alt+Print" = { action = "spawn noctalia msg screenshot-window", repeat = false }
+"XF86AudioRaiseVolume" = "spawn noctalia msg volume-up"
+"XF86AudioLowerVolume" = "spawn noctalia msg volume-down"
+"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", repeat = false }
+"XF86MonBrightnessUp" = "spawn noctalia msg brightness-up"
+"XF86MonBrightnessDown" = "spawn noctalia msg brightness-down"
+
+[[window_rule]]
+blur = true
+blur_optimized = true
+
+[[window_rule]]
+match.app_id = "^dev.noctalia.Noctalia$"
+default_floating = true
+default_floating_size_px = { width = 1020, height = 900 }
+
+[[layer_rule]]
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$"
+blur = true
+blur_ignore_alpha = 0.5
+blur_popups = true
+
+[[layer_rule]]
+match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$"
+blur_optimized = false

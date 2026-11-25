@@ -10,13 +10,15 @@ Asahi Remix), Arch/Omarchy, NixOS, Alpine e LFS. Ele rejeita sistemas baseados
 em OSTree e distribuições desconhecidas. Em Arch usa pacman sem executar uma
 atualização parcial do sistema. Em NixOS, instala pacotes de usuário com
 `nix profile`; serviços, Flatpak e seleção de shell continuam definidos pela
-configuração declarativa do NixOS. No Arch, a primeira etapa instala e configura
-Niri, Noctalia Shell e Noctalia Greeter pelos pacotes oficiais do Pacman,
-portais Wayland, rede, Bluetooth, áudio, bateria, perfis de energia e os
-aplicativos essenciais. O instalador configura o Noctalia Greeter como tela de
-login padrão e desativa o display manager anterior para o próximo boot sem
-encerrar a sessão gráfica atual; configurações anteriores de greetd recebem
-backup. No Niri, tocar Super abre a busca do Noctalia; Super+1 inicia Dolphin,
+configuração declarativa do NixOS. No Arch, o instalador pergunta qual sessão
+usar: `1` instala e configura Niri + Noctalia; `2` instala Umbriel + Noctalia;
+Enter ou outra entrada mantém a sessão atual e pula a instalação/configuração
+do compositor, do Noctalia e do Greeter. A opção `3` e Enter selecionam
+`manter`, que também é o padrão em execuções sem interação. Niri e Noctalia vêm do Pacman; Umbriel e seu portal
+Wayland vêm do AUR pelo Yay. Para as duas sessões escolhidas, o instalador
+configura o Noctalia Greeter como tela de login e desativa o display manager
+anterior para o próximo boot sem encerrar a sessão gráfica atual; configurações
+anteriores de greetd recebem backup. No Niri, tocar Super abre a busca do Noctalia; Super+1 inicia Dolphin,
 Super+2 o navegador Zen, Super+3 VS Code, Super+4 ChatGPT, Super+5 GitDesktop,
 Super+6 Ghostty e Super+7 Mission Center. Ctrl+Shift+Tab também inicia o
 Mission Center. A captura
@@ -140,8 +142,8 @@ ou configure esse ponto em `/etc/fstab`.
 
 No Arch, o instalador aplica o tema `Min Symbols`: paleta Min Dark, ícones
 Symbols no formato Freedesktop, e ajustes genéricos para KDE/Qt e GTK. As
-preferências específicas de Noctalia só são aplicadas quando Niri e Noctalia
-estão instalados. Fontes, créditos, licenças e instruções estão em
+preferências de Noctalia só são aplicadas quando a sessão Niri ou Umbriel foi
+escolhida. Fontes, créditos, licenças e instruções estão em
 [`themes/min-symbols`](themes/min-symbols/README.md).
 
 Os hooks de contribuição são configurados na raiz. Instale as dependências de

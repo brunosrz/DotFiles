@@ -4,6 +4,8 @@ set -euo pipefail
 THEME_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 DOTFILES_ROOT=$(cd -- "$THEME_DIR/../.." && pwd -P)
 LINK_MODE=0
+NO_NOCTALIA=0
+COMPOSITOR=auto
 
 usage() {
   cat <<'EOF'
@@ -12,28 +14,32 @@ Instala Min Symbols para o usuário atual no Arch Linux.
 Uso:
   ./install.sh          Copia o tema e as configurações para $HOME.
   ./install.sh --link   Liga os arquivos diretamente a este checkout do DotFiles.
+  ./install.sh --compositor niri|umbriel  Seleciona o template do compositor.
+  ./install.sh --no-noctalia  Instala o tema sem alterar configurações do Noctalia.
   ./install.sh --help   Mostra esta ajuda.
 EOF
 }
 
-case "${1:-}" in
-  "") ;;
-  --link)
-    LINK_MODE=1
-    ;;
-  --help)
-    usage
-    exit 0
-    ;;
-  *)
-    usage >&2
-    exit 2
-    ;;
-esac
-if (($# > 1)); then
-  usage >&2
-  exit 2
-fi
+while (($#)); do
+  case "$1" in
+    --link) LINK_MODE=1 ;;
+    --no-noctalia) NO_NOCTALIA=1 ;;
+    --compositor)
+      (($# >= 2)) || { usage >&2; exit 2; }
+      case "$2" in
+        niri|umbriel) COMPOSITOR=$2 ;;
+        *) usage >&2; exit 2 ;;
+      esac
+      shift
+      ;;
+    --help)
+      usage
+      exit 0
+      ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+done
 
 if [[ ! -r /etc/os-release ]]; then
   printf 'Não foi possível confirmar a distribuição; Min Symbols requer Arch Linux.\n' >&2
@@ -127,7 +133,11 @@ backup_and_install "$THEME_DIR/arch/gtk-3.0/settings.ini" \
   "$CONFIG_ROOT/gtk-3.0/settings.ini"
 backup_and_install "$THEME_DIR/arch/gtk-4.0/settings.ini" \
   "$CONFIG_ROOT/gtk-4.0/settings.ini"
-backup_and_install "$THEME_DIR/arch/kdeglobals" "$CONFIG_ROOT/kdeglobals"
+if ((NO_NOCTALIA)); then
+  backup_and_install "$THEME_DIR/arch/kdeglobals-min-dark" "$CONFIG_ROOT/kdeglobals"
+else
+  backup_and_install "$THEME_DIR/arch/kdeglobals" "$CONFIG_ROOT/kdeglobals"
+fi
 backup_and_install "$THEME_DIR/min/kde/MinDark.colors" \
   "$HOME/.local/share/color-schemes/MinDark.colors"
 
@@ -214,9 +224,26 @@ if command -v ghostty >/dev/null 2>&1; then
   fi
 fi
 
-if command -v noctalia >/dev/null 2>&1; then
+if ((NO_NOCTALIA)); then
+  qt6ct_config="$CONFIG_ROOT/qt6ct/qt6ct.conf"
+  mkdir -p "$(dirname -- "$qt6ct_config")" "$CONFIG_ROOT/qt6ct/colors"
+  qt6ct_tmp=$(mktemp "$(dirname -- "$qt6ct_config")/qt6ct.conf.XXXXXX")
+  python3 - "$THEME_DIR/arch/qt6ct/qt6ct-min-dark.conf" "$qt6ct_tmp" <<'PY'
+import os
+import sys
+from pathlib import Path
+
+source, destination = map(Path, sys.argv[1:])
+destination.write_text(source.read_text().replace("@HOME@", os.environ["HOME"]))
+PY
+  backup_and_copy "$qt6ct_tmp" "$qt6ct_config"
+  rm -f -- "$qt6ct_tmp"
+fi
+
+if (( ! NO_NOCTALIA )) && command -v noctalia >/dev/null 2>&1; then
   template_config="$THEME_DIR/min/noctalia/min-symbols.toml"
-  if command -v niri >/dev/null 2>&1; then
+  if [[ "$COMPOSITOR" == niri ]] || \
+    { [[ "$COMPOSITOR" == auto ]] && command -v niri >/dev/null 2>&1; }; then
     template_config="$THEME_DIR/niri-noctalia/min-symbols.toml"
   fi
   backup_and_install "$template_config" \
@@ -259,7 +286,8 @@ PY
     fi
   fi
 
-  if command -v niri >/dev/null 2>&1; then
+  if [[ "$COMPOSITOR" == niri ]] || \
+    { [[ "$COMPOSITOR" == auto ]] && command -v niri >/dev/null 2>&1; }; then
     generated_niri_theme="$CONFIG_ROOT/niri/noctalia.kdl"
     if [[ -L "$generated_niri_theme" ]]; then
       backup_existing "$generated_niri_theme"
@@ -372,13 +400,18 @@ PY
     fi
   fi
 
-  if command -v niri >/dev/null 2>&1; then
+  if [[ "$COMPOSITOR" == niri ]] || \
+    { [[ "$COMPOSITOR" == auto ]] && command -v niri >/dev/null 2>&1; }; then
     printf 'Paleta MinDark e templates Noctalia habilitados para Niri, GTK, Qt/KDE e Ghostty.\n'
   else
     printf 'Paleta MinDark e templates Noctalia habilitados para GTK, Qt/KDE e Ghostty.\n'
   fi
 else
-  printf 'Noctalia não detectado; templates dinâmicos foram ignorados.\n'
+  if ((NO_NOCTALIA)); then
+    printf 'Configurações Noctalia ignoradas conforme a opção do instalador.\n'
+  else
+    printf 'Noctalia não detectado; templates dinâmicos foram ignorados.\n'
+  fi
 fi
 
 printf 'Min Symbols instalado e definido como tema padrão para os componentes disponíveis.\n'

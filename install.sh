@@ -477,6 +477,35 @@ case "$(uname -s)" in
     ;;
 esac
 
+ARCH_DESKTOP_CHOICE=keep
+select_arch_desktop() {
+  local choice=${OM_INSTALL_ARCH_DESKTOP:-}
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+
+  if [[ -z "$choice" && "${OM_INSTALL_ASSUME_YES:-0}" != 1 && -t 0 ]]; then
+    printf '\n%s\n' \
+      'Escolha o gerenciador de janelas para esta instalação:' \
+      '  1) Niri + Noctalia' \
+      '  2) Umbriel + Noctalia' \
+      '  3) Manter a sessão atual (não instalar nem configurar Niri, Umbriel ou Noctalia; padrão)'
+    read -r -p 'Opção [manter]: ' choice
+  fi
+
+  case "${choice,,}" in
+    1|niri) ARCH_DESKTOP_CHOICE=niri ;;
+    2|umbriel) ARCH_DESKTOP_CHOICE=umbriel ;;
+    3|keep|*) ARCH_DESKTOP_CHOICE=keep ;;
+  esac
+
+  case "$ARCH_DESKTOP_CHOICE" in
+    niri) loginfo "Sessão selecionada: Niri + Noctalia." ;;
+    umbriel) loginfo "Sessão selecionada: Umbriel + Noctalia." ;;
+    keep) loginfo "Sessão atual preservada; pulando Niri, Umbriel e Noctalia." ;;
+  esac
+}
+
+select_arch_desktop
+
 if [[ "$OP_SYSTEM" == nixos ]]; then
   add_install_path \
     "$HOME/.nix-profile/bin" \
@@ -515,13 +544,20 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
   required_commands+=(
     ssh sshd tailscale bluetoothctl blueman-applet nethogs sensors-detect
     podman podman-compose xfreerdp3 protoc rsvg-convert
-    niri noctalia noctalia-greeter-session noctalia-greeter-apply-appearance
     nmcli nm-connection-editor wpctl
     pavucontrol upower brightnessctl wl-copy yay code onboard wvkbd-mobintl
     chatgpt claude-desktop dolphin missioncenter gearlever warehouse flatseal
     obsidian podman-desktop GitDesktop ghostty qt6ct qt6ct-kde
     adw-gtk-theme breeze-icons less xdg-desktop-portal-kde xdg-terminal-exec
   )
+  case "$ARCH_DESKTOP_CHOICE" in
+    niri)
+      required_commands+=(niri noctalia noctalia-greeter-session noctalia-greeter-apply-appearance keyd)
+      ;;
+    umbriel)
+      required_commands+=(umbriel noctalia noctalia-greeter-session noctalia-greeter-apply-appearance)
+      ;;
+  esac
   if [[ "$(uname -m)" == x86_64 ]]; then
     required_commands+=(linuxtoys winboat womic)
   fi
@@ -829,6 +865,48 @@ install_arch_aur_apps() {
   done
 }
 
+install_arch_selected_desktop() {
+  local -a native_packages=(noctalia noctalia-greeter greetd)
+  local -a aur_packages=()
+  local -a pacman_options=(-S --needed)
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+
+  case "$ARCH_DESKTOP_CHOICE" in
+    niri)
+      native_packages+=(niri keyd xwayland-satellite)
+      ;;
+    umbriel)
+      aur_packages+=(umbriel-git xdg-desktop-portal-umbriel-git)
+      ;;
+    *)
+      loginfo "Mantendo a sessão gráfica atual; nenhuma configuração de Niri, Umbriel ou Noctalia será aplicada."
+      return 0
+      ;;
+  esac
+
+  [[ "${OM_INSTALL_ASSUME_YES:-0}" != 1 ]] || pacman_options+=(--noconfirm)
+  run_install_job "Install shared Noctalia session packages" \
+    sudo pacman "${pacman_options[@]}" "${native_packages[@]}" || return $?
+
+  if ((${#aur_packages[@]})); then
+    if ! command -v yay >/dev/null 2>&1; then
+      logerror "Yay indisponível; não é possível instalar Umbriel pelo AUR."
+      return 1
+    fi
+    if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
+      run_install_job "Install Umbriel and its XDG portal from the AUR" \
+        yay -S --needed --answerclean None --answerdiff None --noconfirm \
+        "${aur_packages[@]}" || return $?
+    else
+      run_install_job "Install Umbriel and its XDG portal from the AUR" \
+        yay -S --needed --answerclean None --answerdiff None \
+        "${aur_packages[@]}" || return $?
+    fi
+  fi
+
+  configure_arch_selected_desktop
+}
+
 configure_arch_snapd() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
   if ! pacman -Q snapd >/dev/null 2>&1; then
@@ -873,12 +951,8 @@ configure_arch_zram() {
   logsuccess "zram configurado para 12 GiB; reinicie para aplicar."
 }
 
-configure_arch_niri_desktop() {
-  local display_manager_unit="" greeter_config_existed=0
-  local keyd_config=/etc/keyd/default.conf
+configure_arch_laptop_services() {
   local wo_mic_modules_config=/etc/modules-load.d/wo-mic.conf
-  local greetd_config=/etc/greetd/config.toml
-  local greeter_config=/var/lib/noctalia-greeter/greeter.toml
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
@@ -914,48 +988,6 @@ configure_arch_niri_desktop() {
     backup_and_link "$REPO_DIR/desktop/bin/womic" "$HOME/.local/bin/womic"
   fi
 
-  if command -v noctalia >/dev/null 2>&1; then
-    backup_and_link "$REPO_DIR/desktop/noctalia/config.toml" \
-      "$HOME/.config/noctalia/config.toml"
-    backup_and_link "$REPO_DIR/desktop/noctalia/preferences.toml" \
-      "$HOME/.config/noctalia/preferences.toml"
-  fi
-
-  if command -v niri >/dev/null 2>&1 && command -v noctalia >/dev/null 2>&1; then
-    backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
-      "$HOME/.config/niri/config.kdl"
-    backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
-      "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
-    backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
-      "$HOME/.config/systemd/user/noctalia.service"
-    backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \
-      "$HOME/.config/chatgpt-flags.conf"
-    run_install_job "Reload user systemd units" systemctl --user daemon-reload
-
-    local vectora_desktop="$HOME/.local/share/applications/company.vectora.vectora.dev.desktop"
-    if [[ -f "$vectora_desktop" ]]; then
-      bash "$REPO_DIR/scripts/configure-vectora-wayland-launcher" "$vectora_desktop"
-    fi
-
-    if command -v keyd >/dev/null 2>&1; then
-      if [[ ! -f "$keyd_config" ]] || ! cmp -s "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"; then
-        if [[ -e "$keyd_config" || -L "$keyd_config" ]]; then
-          run_install_job "Back up the current keyd configuration" \
-            sudo cp -a "$keyd_config" "$keyd_config.bak"
-        fi
-        run_install_job "Configure Super tap to open the Noctalia launcher" \
-          sudo install -D -m 0644 "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"
-        run_install_job "Apply the updated keyd mapping" sudo keyd reload
-      fi
-      if [[ -n "$keyd_config" ]]; then
-        run_install_job "Enable the keyd keyboard remapping service" \
-          sudo systemctl enable --now keyd.service
-      fi
-    fi
-  else
-    loginfo "Configurações específicas de Niri/Noctalia preservadas porque ambos não estão instalados."
-  fi
-
   if systemctl is-active --quiet NetworkManager.service; then
     logsuccess "NetworkManager já está ativo."
   elif systemctl is-active --quiet systemd-networkd.service; then
@@ -979,6 +1011,87 @@ configure_arch_niri_desktop() {
       sudo systemctl enable --now power-profiles-daemon.service
   fi
 
+}
+
+configure_arch_selected_desktop() {
+  local display_manager_unit="" greeter_config_existed=0
+  local keyd_config=/etc/keyd/default.conf
+  local greetd_config=/etc/greetd/config.toml
+  local greeter_config=/var/lib/noctalia-greeter/greeter.toml
+  local greeter_command session_config
+  [[ "$OP_SYSTEM" == arch && "$ARCH_DESKTOP_CHOICE" != keep ]] || return 0
+
+  backup_and_link "$REPO_DIR/desktop/$ARCH_DESKTOP_CHOICE/noctalia-config.toml" \
+    "$HOME/.config/noctalia/config.toml"
+  backup_and_link "$REPO_DIR/desktop/noctalia/preferences.toml" \
+    "$HOME/.config/noctalia/preferences.toml"
+  backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
+    "$HOME/.config/systemd/user/noctalia.service"
+  backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \
+    "$HOME/.config/chatgpt-flags.conf"
+  run_install_job "Reload user systemd units" systemctl --user daemon-reload
+
+  if [[ "$ARCH_DESKTOP_CHOICE" == niri ]]; then
+    backup_and_link "$REPO_DIR/desktop/niri/config.kdl" \
+      "$HOME/.config/niri/config.kdl"
+    backup_and_link "$REPO_DIR/desktop/niri/niri-portals.conf" \
+      "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
+
+    local vectora_desktop="$HOME/.local/share/applications/company.vectora.vectora.dev.desktop"
+    if [[ -f "$vectora_desktop" ]]; then
+      bash "$REPO_DIR/scripts/configure-vectora-wayland-launcher" "$vectora_desktop"
+    fi
+
+    if command -v keyd >/dev/null 2>&1; then
+      if [[ ! -f "$keyd_config" ]] || ! cmp -s "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"; then
+        if [[ -e "$keyd_config" || -L "$keyd_config" ]]; then
+          mkdir -p "$BACKUP_DIR/system/keyd"
+          run_install_job "Back up the current keyd configuration" \
+            sudo cp -a "$keyd_config" "$BACKUP_DIR/system/keyd/default.conf"
+          run_install_job "Set ownership of the keyd backup" \
+            sudo chown "$(id -u):$(id -g)" "$BACKUP_DIR/system/keyd/default.conf"
+          if [[ ! -e "$keyd_config.bak" && ! -L "$keyd_config.bak" ]]; then
+            run_install_job "Create a sidecar keyd backup" \
+              sudo cp -a "$keyd_config" "$keyd_config.bak"
+          else
+            loginfo "Backup keyd preexistente preservado em $keyd_config.bak."
+          fi
+        fi
+        run_install_job "Configure Super tap to open the Noctalia launcher" \
+          sudo install -D -m 0644 "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"
+      fi
+      if systemctl is-active --quiet keyd.service; then
+        run_install_job "Apply the updated keyd mapping" sudo keyd reload
+      else
+        run_install_job "Enable the keyd keyboard remapping service" \
+          sudo systemctl enable --now keyd.service
+      fi
+    fi
+    session_config="$REPO_DIR/desktop/niri/greetd.toml"
+  else
+    if command -v keyd >/dev/null 2>&1 &&
+      [[ -f "$keyd_config" ]] && cmp -s "$REPO_DIR/desktop/keyd/default.conf" "$keyd_config"; then
+      mkdir -p "$BACKUP_DIR/system/keyd"
+      run_install_job "Back up the DotFiles keyd config before selecting Umbriel" \
+        sudo cp -a "$keyd_config" "$BACKUP_DIR/system/keyd/default.conf"
+      run_install_job "Set ownership of the keyd backup" \
+        sudo chown "$(id -u):$(id -g)" "$BACKUP_DIR/system/keyd/default.conf"
+      if [[ -f "$keyd_config.bak" ]]; then
+        run_install_job "Restore the prior keyd config for Umbriel" \
+          sudo cp -a "$keyd_config.bak" "$keyd_config"
+      else
+        run_install_job "Remove the Niri-only keyd mapping" sudo rm -f "$keyd_config"
+      fi
+      run_install_job "Disable the Niri-only keyd mapping for Umbriel" \
+        sudo systemctl disable --now keyd.service
+    fi
+    backup_and_link "$REPO_DIR/desktop/umbriel/config.toml" \
+      "$HOME/.config/umbriel/config.toml"
+    backup_and_link "$REPO_DIR/desktop/umbriel/umbriel-portals.conf" \
+      "$HOME/.config/xdg-desktop-portal/umbriel-portals.conf"
+    session_config="$REPO_DIR/desktop/umbriel/greetd.toml"
+  fi
+
   if [[ ! -x /usr/bin/noctalia-greeter-session ]]; then
     loginfo "Noctalia Greeter indisponível; não alterando a tela de login."
     return 0
@@ -987,9 +1100,13 @@ configure_arch_niri_desktop() {
   if [[ -e "$greeter_config" ]]; then
     greeter_config_existed=1
   fi
+  greeter_command=$(awk -F '"' '/^command[[:space:]]*=/ { print $2; exit }' "$session_config")
+  if [[ -z "$greeter_command" ]]; then
+    logerror "Comando de sessão ausente em $session_config."
+    return 1
+  fi
 
-  if [[ ! -e "$greetd_config" ]] ||
-    ! grep -Fq '/usr/bin/noctalia-greeter-session -- --session niri' "$greetd_config"; then
+  if [[ ! -e "$greetd_config" ]] || ! grep -Fq "$greeter_command" "$greetd_config"; then
     if [[ -e "$greetd_config" ]]; then
       mkdir -p "$BACKUP_DIR/system/greetd"
       run_install_job "Back up the current greetd configuration" \
@@ -997,17 +1114,15 @@ configure_arch_niri_desktop() {
       run_install_job "Set ownership of the greetd backup" \
         sudo chown "$(id -u):$(id -g)" "$BACKUP_DIR/system/greetd/config.toml"
     fi
-    run_install_job "Configure Noctalia Greeter to start Niri" \
-      sudo install -D -m 0644 "$REPO_DIR/desktop/greetd/config.toml" \
-      "$greetd_config"
+    run_install_job "Configure Noctalia Greeter for $ARCH_DESKTOP_CHOICE" \
+      sudo install -D -m 0644 "$session_config" "$greetd_config"
   else
-    logsuccess "greetd já está configurado para abrir Niri pelo Noctalia Greeter."
+    logsuccess "greetd já está configurado para $ARCH_DESKTOP_CHOICE pelo Noctalia Greeter."
   fi
 
   if (( ! greeter_config_existed )); then
     run_install_job "Initialize Noctalia Greeter system state" \
       sudo noctalia-greeter-apply-appearance --setup-system
-
     if getent passwd greeter >/dev/null 2>&1; then
       run_install_job "Set ABNT2 layout for Noctalia login screen" \
         sudo install -o root -g greeter -m 0640 \
@@ -1025,14 +1140,11 @@ configure_arch_niri_desktop() {
     run_install_job "Disable previous display manager for next boot" \
       sudo systemctl disable "$display_manager_unit"
   fi
-
   if [[ "$(systemctl is-enabled greetd.service 2>/dev/null || true)" == enabled ]]; then
     logsuccess "Noctalia Greeter já está habilitado para o próximo boot."
     return 0
   fi
-
-  run_install_job "Enable Noctalia Greeter for next boot" \
-    sudo systemctl enable greetd.service
+  run_install_job "Enable Noctalia Greeter for next boot" sudo systemctl enable greetd.service
 }
 
 if ! command -v google-chrome-stable >/dev/null 2>&1 &&
@@ -1294,10 +1406,11 @@ case "$OP_SYSTEM" in
 esac
 hash -r
 
-# Bring up the core desktop and everyday system utilities before language
-# toolchains. Arch gets Niri/Noctalia, laptop services, Yay and its editor first.
-configure_arch_niri_desktop
+# Install generic desktop tools before language toolchains. The selected Arch
+# compositor is handled separately; "keep" leaves all session configs alone.
+configure_arch_laptop_services
 install_arch_aur_helper
+install_arch_selected_desktop
 install_priority_arch_aur_packages
 install_priority_flatpaks
 configure_default_desktop_apps
@@ -2208,9 +2321,15 @@ done
 backup_and_link "$REPO_DIR/fastfetch" "$HOME/.config/fastfetch"
 
 if [[ "$OP_SYSTEM" == arch ]]; then
-  run_install_job "Install Min Symbols theme and Arch desktop defaults" \
-    bash "$REPO_DIR/themes/min-symbols/install.sh" --link
-  if command -v noctalia >/dev/null 2>&1; then
+  if [[ "$ARCH_DESKTOP_CHOICE" == keep ]]; then
+    run_install_job "Install Min Symbols without configuring Noctalia" \
+      bash "$REPO_DIR/themes/min-symbols/install.sh" --link --no-noctalia
+  else
+    run_install_job "Install Min Symbols theme and Arch desktop defaults" \
+      bash "$REPO_DIR/themes/min-symbols/install.sh" --link \
+      --compositor "$ARCH_DESKTOP_CHOICE"
+  fi
+  if [[ "$ARCH_DESKTOP_CHOICE" != keep ]] && command -v noctalia >/dev/null 2>&1; then
     if noctalia msg config-reload >/dev/null 2>&1 &&
       noctalia msg templates-apply >/dev/null 2>&1; then
       logsuccess "Templates Min Symbols aplicados pelo Noctalia."
@@ -2339,6 +2458,24 @@ required_links=(
   "$HOME/.config/ghostty/config"
   "$HOME/.config/fastfetch"
 )
+if [[ "$OP_SYSTEM" == arch ]]; then
+  case "$ARCH_DESKTOP_CHOICE" in
+    niri)
+      required_links+=(
+        "$HOME/.config/niri/config.kdl"
+        "$HOME/.config/noctalia/config.toml"
+        "$HOME/.config/xdg-desktop-portal/niri-portals.conf"
+      )
+      ;;
+    umbriel)
+      required_links+=(
+        "$HOME/.config/umbriel/config.toml"
+        "$HOME/.config/noctalia/config.toml"
+        "$HOME/.config/xdg-desktop-portal/umbriel-portals.conf"
+      )
+      ;;
+  esac
+fi
 
 for required_link in "${required_links[@]}"; do
   if [[ ! -L "$required_link" ]]; then

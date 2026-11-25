@@ -1,5 +1,5 @@
 [Unit]
-Description=Noctalia shell for the Niri session
+Description=Noctalia shell for the selected compositor session
 PartOf=graphical-session.target
 After=graphical-session.target
 StartLimitIntervalSec=0

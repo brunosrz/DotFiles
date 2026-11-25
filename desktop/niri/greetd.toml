@@ -4,3 +4,7 @@ vt = 1
 [default_session]
 command = "/usr/bin/noctalia-greeter-session -- --session niri"
 user = "greeter"
+
+[keyboard]
+layout = "br"
+variant = "abnt2"
