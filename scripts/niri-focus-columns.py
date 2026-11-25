@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Bruno Soares
-"""Optionally keep the focused Niri column at 3/5 and others at 2/5."""
+"""Cycle Niri between balanced, focused 3/5, and focused full-width layouts."""
 
 from __future__ import annotations
 
@@ -17,6 +17,10 @@ from pathlib import Path
 from typing import Any, cast
 
 ColumnKey = tuple[int, int]
+MODE_DEFAULT = 0
+MODE_FOCUS = 1
+MODE_FULLSCREEN = 2
+MODE_COUNT = 3
 PRESET_COLUMN_WIDTHS = (0.4, 0.5, 0.6)
 PRESET_WIDTH_TOLERANCE = 0.015
 FOCUS_EVENT_TIMEOUT_SECONDS = 5.0
@@ -36,8 +40,8 @@ def log(message: str) -> None:
 
 class FocusColumns:
   def __init__(self) -> None:
-    # Start in the standard layout. Super+Space explicitly enables this mode.
-    self.enabled = False
+    # Super+Space cycles from balanced to focus to full-width, then back.
+    self.mode = MODE_DEFAULT
     self.windows: dict[int, dict[str, Any]] = {}
     self.focused_id: int | None = None
     self.suppressed_focus_ids: deque[tuple[int, float]] = deque()
@@ -224,8 +228,10 @@ class FocusColumns:
     key = self.column_key(window) if window is not None else None
     if key is None:
       return
-    if self.enabled:
+    if self.mode == MODE_FOCUS:
       self.apply_focus_layout(window_id, previous_id)
+    elif self.mode == MODE_FULLSCREEN:
+      self.apply_fullscreen_layout(window_id, previous_id)
     else:
       self.restore_focused_column(key, window_id)
 
@@ -270,10 +276,43 @@ class FocusColumns:
       return
     self.managed_columns[active_key] = window_id
 
+  def apply_fullscreen_layout(
+    self,
+    window_id: int,
+    previous_id: int | None,
+  ) -> None:
+    active = self.windows.get(window_id)
+    active_key = self.column_key(active) if active is not None else None
+    if active_key is None:
+      return
+
+    previous = self.windows.get(previous_id) if previous_id is not None else None
+    previous_key = self.column_key(previous) if previous is not None else None
+    if previous_id is None:
+      self.normalize_inactive_columns(active_key, window_id, "50%")
+    if (
+      previous_id is not None
+      and previous_id != window_id
+      and previous_key is not None
+      and previous_key != active_key
+      and self.query_focused_window_id() == window_id
+      and not self.column_matches_width(previous_id, "50%")
+    ):
+      self.set_column_width(previous_id, "50%", window_id)
+      self.managed_columns.pop(previous_key, None)
+
+    if self.query_focused_window_id() != window_id:
+      return
+    self.set_column_width(window_id, "100%", window_id)
+    if self.query_focused_window_id() != window_id:
+      return
+    self.managed_columns[active_key] = window_id
+
   def normalize_inactive_columns(
     self,
     active_key: ColumnKey,
     focused_id: int,
+    width: str = "40%",
   ) -> None:
     columns: dict[ColumnKey, int] = {}
     for window_id, window in self.windows.items():
@@ -289,8 +328,8 @@ class FocusColumns:
     for key, window_id in columns.items():
       if self.query_focused_window_id() != focused_id:
         return
-      if not self.column_matches_width(window_id, "40%"):
-        self.set_column_width(window_id, "40%", focused_id)
+      if not self.column_matches_width(window_id, width):
+        self.set_column_width(window_id, width, focused_id)
       if self.query_focused_window_id() != focused_id:
         return
       self.managed_columns[key] = window_id
@@ -455,34 +494,56 @@ class FocusColumns:
     if actual_focus is not None:
       self.focused_id = actual_focus
       self.refresh_windows()
-    self.enabled = not self.enabled
+    next_mode = (self.mode + 1) % MODE_COUNT
     if self.focused_id is None:
-      log("modo " + ("ativado" if self.enabled else "desativado"))
+      self.mode = next_mode
+      log(self.mode_description())
       self.show_mode_osd()
       return
     window = self.windows.get(self.focused_id)
     key = self.column_key(window) if window is not None else None
     if key is None:
-      log("modo " + ("ativado" if self.enabled else "desativado"))
+      self.mode = next_mode
+      log(self.mode_description())
       self.show_mode_osd()
       return
-    if self.enabled:
+    if next_mode == MODE_FOCUS:
+      self.mode = MODE_FOCUS
       self.apply_focus_layout(self.focused_id, None)
       log("modo 3/5-2/5 ativado")
+    elif next_mode == MODE_FULLSCREEN:
+      # Suspend focus handling while restoring columns from the 3/5 mode.
+      self.mode = MODE_DEFAULT
+      self.restore_workspace(key[0], self.focused_id)
+      self.mode = MODE_FULLSCREEN
+      self.apply_fullscreen_layout(self.focused_id, None)
+      log("modo 1/1 ativado")
     else:
+      self.mode = MODE_DEFAULT
       self.restore_workspace(key[0], self.focused_id)
       log("modo desativado; colunas restauradas para metade")
     self.show_mode_osd()
 
+  def mode_description(self) -> str:
+    return {
+      MODE_DEFAULT: "layout padrão",
+      MODE_FOCUS: "layout 3/5 + 2/5",
+      MODE_FULLSCREEN: "layout 1/1",
+    }[self.mode]
+
   def show_mode_osd(self) -> None:
     if NOCTALIA_EXECUTABLE is None:
       return
-    message = "Layout 3/5 + 2/5 ativado" if self.enabled else "Layout padrão"
+    message = {
+      MODE_DEFAULT: "Layout padrão",
+      MODE_FOCUS: "Layout 3/5 + 2/5",
+      MODE_FULLSCREEN: "Layout 1/1",
+    }[self.mode]
     payload = json.dumps(
       {
         "icon": "layout-columns",
         "value": message,
-        "inactive": not self.enabled,
+        "inactive": self.mode == MODE_DEFAULT,
       }
     )
     try:
