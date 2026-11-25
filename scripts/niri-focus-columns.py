@@ -231,7 +231,7 @@ class FocusColumns:
     if self.mode == MODE_FOCUS:
       self.apply_focus_layout(window_id, previous_id)
     elif self.mode == MODE_FULLSCREEN:
-      self.apply_fullscreen_layout(window_id, previous_id)
+      self.apply_fullscreen_layout(window_id)
     else:
       self.restore_focused_column(key, window_id)
 
@@ -279,27 +279,11 @@ class FocusColumns:
   def apply_fullscreen_layout(
     self,
     window_id: int,
-    previous_id: int | None,
   ) -> None:
     active = self.windows.get(window_id)
     active_key = self.column_key(active) if active is not None else None
     if active_key is None:
       return
-
-    previous = self.windows.get(previous_id) if previous_id is not None else None
-    previous_key = self.column_key(previous) if previous is not None else None
-    if previous_id is None:
-      self.normalize_inactive_columns(active_key, window_id, "50%")
-    if (
-      previous_id is not None
-      and previous_id != window_id
-      and previous_key is not None
-      and previous_key != active_key
-      and self.query_focused_window_id() == window_id
-      and not self.column_matches_width(previous_id, "50%")
-    ):
-      self.set_column_width(previous_id, "50%", window_id)
-      self.managed_columns.pop(previous_key, None)
 
     if self.query_focused_window_id() != window_id:
       return
@@ -512,11 +496,8 @@ class FocusColumns:
       self.apply_focus_layout(self.focused_id, None)
       log("modo 3/5-2/5 ativado")
     elif next_mode == MODE_FULLSCREEN:
-      # Suspend focus handling while restoring columns from the 3/5 mode.
-      self.mode = MODE_DEFAULT
-      self.restore_workspace(key[0], self.focused_id)
       self.mode = MODE_FULLSCREEN
-      self.apply_fullscreen_layout(self.focused_id, None)
+      self.apply_fullscreen_layout(self.focused_id)
       log("modo 1/1 ativado")
     else:
       self.mode = MODE_DEFAULT

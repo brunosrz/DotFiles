@@ -24,9 +24,10 @@ de Super sozinho usa keyd e mantém Super como modificador quando combinado com
 outra tecla. Super+Space percorre três modos: padrão, foco 3/5–2/5 e foco 1/1;
 o próximo toque após 1/1 volta ao padrão. No modo 3/5–2/5, a coluna focada fica
 com 3/5 da tela e todas as demais colunas da área de trabalho ficam com 2/5.
-No modo 1/1, a coluna focada ocupa a tela inteira e as demais voltam a 1/2;
-ao trocar de janela, a nova coluna focada passa a 1/1. Voltar ao modo padrão
-restaura as colunas gerenciadas para metade. O Niri anima as mudanças entre
+No modo 1/1, somente a coluna focada é ajustada para ocupar a tela inteira;
+as demais mantêm a largura atual. Ao trocar de janela, apenas a nova coluna
+focada passa a 1/1, sem reduzir a anterior. Voltar ao modo padrão restaura as
+colunas gerenciadas para metade. O Niri anima as mudanças entre
 larguras predefinidas de 40%, 50% e 60%; a largura de 100% é aplicada
 diretamente. Uma largura personalizada inicial é normalizada na primeira
 aplicação. O atalho também mostra o modo atual no OSD do Noctalia. Mudanças
