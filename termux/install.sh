@@ -11,14 +11,32 @@ MODEL_REPO="${MODEL_REPO:-Qwen/Qwen2.5-1.5B-Instruct-GGUF}"
 MODEL_FILE="${MODEL_FILE:-qwen2.5-1.5b-instruct-q4_k_m.gguf}"
 MODEL_URL="${MODEL_URL:-https://huggingface.co/$MODEL_REPO/resolve/main/$MODEL_FILE}"
 
+TERMUX_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
 info() { printf '\n==> %s\n' "$1"; }
+
+backup_file() {
+  local target=$1
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    local backup_dir="$HOME/.termux-backups/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$backup_dir"
+    cp -a "$target" "$backup_dir/"
+  fi
+}
+
+install_file() {
+  local source=$1 target=$2
+  backup_file "$target"
+  mkdir -p "$(dirname -- "$target")"
+  cp -f "$source" "$target"
+}
 
 info "Atualizando o Termux"
 pkg update -y
 pkg upgrade -y
 
 info "Instalando dependências"
-pkg install -y bash coreutils curl git jq openssh openssl procps tmux htop llama-cpp
+pkg install -y bash coreutils curl git jq openssh openssl procps tmux htop zsh llama-cpp
 
 mkdir -p "$MODEL_DIR" "$CONFIG_DIR" "$AI_HOME/logs" "$AI_HOME/run" "$HOME/.termux"
 chmod 700 "$CONFIG_DIR" "$AI_HOME"
@@ -28,13 +46,20 @@ if ! command -v llama-server >/dev/null 2>&1; then
   exit 1
 fi
 
-info "Configurando teclas extras do Termux"
-properties="$HOME/.termux/termux.properties"
-touch "$properties"
-if ! grep -q '^extra-keys' "$properties"; then
-  printf '\nextra-keys = [['"'"'ESC'"'"','"'"'TAB'"'"','"'"'CTRL'"'"','"'"'ALT'"'"','"'"'LEFT'"'"','"'"'DOWN'"'"','"'"'UP'"'"','"'"'RIGHT'"'"']]\n' >> "$properties"
+info "Instalando configuração do Termux"
+install_file "$TERMUX_DIR/.termux/colors.properties" "$HOME/.termux/colors.properties"
+install_file "$TERMUX_DIR/.termux/termux.properties" "$HOME/.termux/termux.properties"
+if [ -f "$TERMUX_DIR/.termux/font.ttf" ]; then
+  install_file "$TERMUX_DIR/.termux/font.ttf" "$HOME/.termux/font.ttf"
 fi
 command -v termux-reload-settings >/dev/null 2>&1 && termux-reload-settings || true
+
+info "Instalando Zsh e aliases"
+install_file "$TERMUX_DIR/zsh/.zshrc" "$HOME/.zshrc"
+install_file "$TERMUX_DIR/zsh/aliases" "$HOME/.termux/aliases"
+if [ "${SHELL:-}" != "$PREFIX/bin/zsh" ]; then
+  chsh -s "$PREFIX/bin/zsh" 2>/dev/null || true
+fi
 
 info "Baixando o modelo GGUF"
 model_path="$MODEL_DIR/$MODEL_FILE"

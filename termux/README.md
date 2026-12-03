@@ -20,6 +20,11 @@ chmod +x install.sh
 O script cria `~/ai`, instala `llama.cpp`, baixa o modelo configurado e cria o
 comando `ai`.
 
+As configurações visuais ficam em `.termux/`. O arquivo `font.ttf` é opcional:
+o instalador não inclui uma fonte binária no repositório; se você adicionar uma
+fonte licenciada como `termux/.termux/font.ttf`, ela pode ser copiada para
+`$HOME/.termux/font.ttf` sem alterar o restante da instalação.
+
 ```sh
 ai start       # inicia o servidor
 ai status      # mostra o estado e a URL
