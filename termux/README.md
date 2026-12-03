@@ -1,0 +1,38 @@
+# Termux local AI
+
+Configuração para transformar um Android ARM64, como o Galaxy S21 FE, em um
+servidor local de inferência acessível pelo Wi-Fi ou pelo Tailscale.
+
+O instalador usa o Termux nativo e o `llama.cpp`; não instala Alpine, Arch ou
+outro sistema via PRoot. Isso reduz o consumo de memória e evita uma camada
+extra de tradução. O modelo inicial é o Qwen2.5 1.5B Instruct em GGUF Q4_K_M,
+um tamanho adequado para começar com 8 GB de RAM compartilhada.
+
+## Instalação no Termux
+
+Copie o arquivo `install.sh` para o celular e execute:
+
+```sh
+chmod +x install.sh
+./install.sh
+```
+
+O script cria `~/ai`, instala `llama.cpp`, baixa o modelo configurado e cria o
+comando `ai`.
+
+```sh
+ai start       # inicia o servidor
+ai status      # mostra o estado e a URL
+ai logs        # acompanha os logs
+ai stop        # encerra o servidor
+ai restart     # reinicia
+ai config      # mostra a configuração
+```
+
+Por padrão, a API escuta na porta `8080` em todas as interfaces. Para o
+notebook, use o IP Wi-Fi do celular ou o endereço Tailscale, por exemplo
+`http://100.x.y.z:8080`.
+
+O arquivo `~/ai/config/server.conf` permite trocar modelo, contexto, threads e
+porta sem reinstalar. A chave da API é gerada localmente e não é versionada.
+
