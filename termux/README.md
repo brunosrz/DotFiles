@@ -41,3 +41,10 @@ notebook, use o IP Wi-Fi do celular ou o endereço Tailscale, por exemplo
 O arquivo `~/ai/config/server.conf` permite trocar modelo, contexto, threads e
 porta sem reinstalar. A chave da API é gerada localmente e não é versionada.
 
+## tmux
+
+O instalador também aplica `.tmux.conf`, usando Zsh, UTF-8, true color, mouse e
+um prefixo `Ctrl-A`. Os atalhos principais são `Ctrl-A |` para dividir na
+horizontal, `Ctrl-A -` para dividir na vertical e `Ctrl-A h/j/k/l` para navegar
+entre painéis. O alias `tm` anexa à sessão `main` ou cria essa sessão.
+

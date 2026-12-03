@@ -15,6 +15,47 @@ TERMUX_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 info() { printf '\n==> %s\n' "$1"; }
 
+check_termux() {
+  if [[ "${PREFIX:-}" != "/data/data/com.termux/files/usr" ]] ||
+    ! command -v pkg >/dev/null 2>&1 ||
+    ! command -v termux-info >/dev/null 2>&1; then
+    printf 'Erro: este instalador deve ser executado no Termux nativo.\n' >&2
+    exit 1
+  fi
+  if [[ "$(uname -m)" != "aarch64" ]]; then
+    printf 'Erro: este instalador foi preparado para Android ARM64.\n' >&2
+    exit 1
+  fi
+}
+
+check_files() {
+  local file missing=0
+  for file in .termux/colors.properties .termux/termux.properties \
+    zsh/.zshrc zsh/aliases .tmux.conf; do
+    if [ ! -f "$TERMUX_DIR/$file" ]; then
+      printf 'Arquivo ausente: %s\n' "$file" >&2
+      missing=1
+    fi
+  done
+  (( missing == 0 )) || exit 1
+}
+
+check_resources() {
+  local available_disk available_ram
+  available_disk=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
+  available_ram=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  if (( available_disk < 5 * 1024 * 1024 )); then
+    printf 'Erro: são necessários pelo menos 5 GiB livres.\n' >&2
+    exit 1
+  fi
+  printf 'Espaço livre: %s MiB | RAM disponível: %s MiB\n' \
+    "$((available_disk / 1024))" "$((available_ram / 1024))"
+}
+
+check_termux
+check_files
+check_resources
+
 backup_file() {
   local target=$1
   if [ -e "$target" ] || [ -L "$target" ]; then
@@ -57,6 +98,7 @@ command -v termux-reload-settings >/dev/null 2>&1 && termux-reload-settings || t
 info "Instalando Zsh e aliases"
 install_file "$TERMUX_DIR/zsh/.zshrc" "$HOME/.zshrc"
 install_file "$TERMUX_DIR/zsh/aliases" "$HOME/.termux/aliases"
+install_file "$TERMUX_DIR/.tmux.conf" "$HOME/.tmux.conf"
 if [ "${SHELL:-}" != "$PREFIX/bin/zsh" ]; then
   chsh -s "$PREFIX/bin/zsh" 2>/dev/null || true
 fi
@@ -99,22 +141,52 @@ source "$AI_HOME/config/server.conf"
 LOG="$AI_HOME/logs/server.log"
 PID="$AI_HOME/run/server.pid"
 
-running() { [ -s "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+running() {
+  [ -s "$PID" ] || return 1
+  local pid
+  pid="$(cat "$PID")"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "llama-server" ]
+}
 
 start() {
   if running; then echo "Servidor já está em execução (PID $(cat "$PID"))."; return; fi
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
+  : > "$LOG"
   nohup llama-server --model "$MODEL" --alias "$MODEL_ALIAS" --host "$HOST" \
     --port "$PORT" --ctx-size "$CONTEXT" --threads "$THREADS" \
     --threads-batch "$THREADS" --batch-size "$BATCH" \
     --n-gpu-layers "$GPU_LAYERS" --parallel 1 --api-key "$API_KEY" \
     --jinja >> "$LOG" 2>&1 &
   echo $! > "$PID"
-  echo "Servidor iniciado em http://$HOST:$PORT"
+  echo "Aguardando o modelo carregar..."
+  for ((i = 0; i < 120; i++)); do
+    if ! running; then
+      echo "Falha ao iniciar o servidor."
+      tail -n 30 "$LOG"
+      rm -f "$PID"
+      return 1
+    fi
+    if curl -fsS --max-time 2 -H "Authorization: Bearer $API_KEY" \
+      "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+      echo "Servidor pronto em http://$HOST:$PORT"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Tempo de espera excedido; consulte: ai logs"
+  return 1
 }
 
 stop() {
-  if running; then kill "$(cat "$PID")"; fi
+  if running; then
+    kill "$(cat "$PID")"
+    for ((i = 0; i < 20; i++)); do
+      running || break
+      sleep 0.25
+    done
+  fi
   rm -f "$PID"
   command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
   echo "Servidor parado."
@@ -125,7 +197,7 @@ case "${1:-status}" in
   stop) stop ;;
   restart) stop; start ;;
   status) if running; then echo "ativo (PID $(cat "$PID")) — http://$HOST:$PORT"; else echo "parado — http://$HOST:$PORT"; fi ;;
-  logs) tail -f "$LOG" ;;
+  logs) touch "$LOG"; tail -f "$LOG" ;;
   config) sed -E 's/^API_KEY=.*/API_KEY="(oculta)"/' "$AI_HOME/config/server.conf" ;;
   *) printf 'Uso: ai {start|stop|restart|status|logs|config}\n'; exit 2 ;;
 esac
