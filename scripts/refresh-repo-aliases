@@ -19,24 +19,11 @@ readonly LEGACY_BEGIN_MARKER="# >>> generated external repository aliases >>>"
 readonly LEGACY_END_MARKER="# <<< generated external repository aliases <<<"
 
 mounted_uuid=$(findmnt -rn -M "$MOUNT_POINT" -o UUID 2>/dev/null || true)
-if [[ "$mounted_uuid" != "$DISK_UUID" ]]; then
-  current_mount=$(findmnt -rn -S "UUID=$DISK_UUID" -o TARGET 2>/dev/null || true)
-  printf 'Monte o SSD externo (UUID %s) em %s antes de atualizar os aliases.' "$DISK_UUID" "$MOUNT_POINT" >&2
-  if [[ -n "$current_mount" ]]; then
-    printf ' Atualmente está em %s.\n' "$current_mount" >&2
-  else
-    printf ' O volume não está montado.\n' >&2
-  fi
-  exit 1
+external_available=0
+if [[ "$mounted_uuid" == "$DISK_UUID" ]]; then
+  drive_mount=$MOUNT_POINT
+  external_available=1
 fi
-drive_mount=$MOUNT_POINT
-
-for required_dir in "$drive_mount/vectora-repos" "$drive_mount/dev" "$drive_mount/worktrees"; do
-  if [[ ! -d "$required_dir" ]]; then
-    printf 'Pasta não encontrada: %s\n' "$required_dir" >&2
-    exit 1
-  fi
-done
 
 block_file=$(mktemp "$HOME/.aliases.block.XXXXXX")
 clean_file=$(mktemp "$HOME/.aliases.clean.XXXXXX")
@@ -153,11 +140,13 @@ append_desktop_aliases() {
 }
 
 declare -A used_aliases=()
-append_root_alias to_externo_vectora_repos vectora-repos
-append_root_alias to_externo_worktrees worktrees
-append_aliases vectora-repos
-append_aliases dev
-append_aliases worktrees _worktree
+if (( external_available )); then
+  append_root_alias to_externo_vectora_repos vectora-repos
+  append_root_alias to_externo_worktrees worktrees
+  append_aliases vectora-repos
+  append_aliases dev
+  append_aliases worktrees _worktree
+fi
 append_desktop_aliases
 printf '%s\n' "$END_MARKER" >> "$block_file"
 
@@ -180,7 +169,7 @@ fi
 cat "$block_file" >> "$new_file"
 
 if [[ -f "$ALIASES_FILE" ]] && cmp -s -- "$new_file" "$ALIASES_FILE"; then
-  printf 'Aliases externos já estão atualizados em %s.\n' "$ALIASES_FILE"
+  printf 'Aliases já estão atualizados em %s.\n' "$ALIASES_FILE"
   exit 0
 fi
 
@@ -193,5 +182,8 @@ if [[ -e "$ALIASES_FILE" || -L "$ALIASES_FILE" ]]; then
 fi
 mv -- "$new_file" "$ALIASES_FILE"
 
-printf 'Aliases atualizados para repositórios em %s, %s, %s e na Área de Trabalho (%s).\n' \
-  "$drive_mount/vectora-repos" "$drive_mount/worktrees" "$drive_mount/dev" "$DESKTOP_DIR"
+if (( external_available )); then
+  printf 'Aliases atualizados para o SSD externo e a Área de Trabalho (%s).\n' "$DESKTOP_DIR"
+else
+  printf 'Aliases da Área de Trabalho atualizados (%s).\n' "$DESKTOP_DIR"
+fi
