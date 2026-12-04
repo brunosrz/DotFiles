@@ -20,6 +20,31 @@ alias killchromecode='killcode ; killchrome'
 alias sudo='sudo ' # this is needed to use your aliases with sudo
 alias s='sudo'     # this is needed to use your aliases with sudo
 
+# Remove failed GitHub Actions runs from the repository in the current
+# directory.  Use after a generated repository alias, for example:
+#   to_infinity-projects-studio-entertainment; delete_actions_failure
+delete_actions_failure() {
+  local repository run_id
+
+  command -v gh >/dev/null 2>&1 || {
+    printf 'GitHub CLI (gh) não está instalado.\n' >&2
+    return 127
+  }
+
+  repository=$(gh repo view --json nameWithOwner --jq '.nameWithOwner' 2>/dev/null) || {
+    printf 'O diretório atual não parece ser um repositório GitHub.\n' >&2
+    return 1
+  }
+  [[ -n "$repository" ]] || return 1
+
+  gh run list --repo "$repository" --status failure --limit 100 \
+    --json databaseId --jq '.[].databaseId' |
+    while IFS= read -r run_id; do
+      [[ -n "$run_id" ]] || continue
+      gh run delete "$run_id" --repo "$repository" --confirm || return $?
+    done
+}
+
 # Softwares
 alias brewupdate='brew update ; brew upgrade ; omz update ; brew cleanup'
 alias zs='. ~/.zshenv ; . ~/.zshrc'  # recarregar config rápido
