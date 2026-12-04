@@ -57,6 +57,20 @@ BACKUP_ROOT="$HOME/.dotfiles-backups/min-symbols/$STAMP"
 ICON_ROOT="$HOME/.local/share/icons"
 CONFIG_ROOT="$HOME/.config"
 
+# NTFS checkouts with core.symlinks=false can turn generated SVG symlinks into
+# links whose target is the SVG XML itself.  Materialize those links before
+# installing so icon loaders receive real files instead of broken symlinks.
+ICON_THEME_SOURCE=$(mktemp -d)
+trap 'rm -rf -- "$ICON_THEME_SOURCE"' EXIT
+cp -a -- "$THEME_DIR/symbols/linux/." "$ICON_THEME_SOURCE/"
+while IFS= read -r -d '' icon_link; do
+  icon_target=$(readlink -- "$icon_link")
+  if [[ "$icon_target" == '<svg '* || "$icon_target" == '<svg>'* ]]; then
+    rm -- "$icon_link"
+    printf '%s\n' "$icon_target" >"$icon_link"
+  fi
+done < <(find "$ICON_THEME_SOURCE" -type l -print0)
+
 backup_existing() {
   local target=$1
   local backup_target relative_target sidecar_backup
@@ -128,7 +142,7 @@ backup_and_copy() {
 }
 
 backup_and_install "$THEME_DIR/symbols" "$ICON_ROOT/.min-symbols"
-backup_and_install "$ICON_ROOT/.min-symbols/linux" "$ICON_ROOT/Symbols"
+backup_and_install "$ICON_THEME_SOURCE" "$ICON_ROOT/Symbols"
 backup_and_install "$THEME_DIR/arch/gtk-3.0/settings.ini" \
   "$CONFIG_ROOT/gtk-3.0/settings.ini"
 backup_and_install "$THEME_DIR/arch/gtk-4.0/settings.ini" \
