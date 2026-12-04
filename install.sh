@@ -229,7 +229,7 @@ backup_and_link() {
 
 
 configure_default_desktop_apps() {
-  local code_desktop="" vlc_desktop="" dolphin_desktop="" ghostty_desktop=""
+  local code_desktop="" vlc_desktop="" image_desktop="" dolphin_desktop="" ghostty_desktop=""
   local figcraft_desktop="" figcraft_desktop_file=""
   local app_dir desktop_file desktop_id mime_type user_applications_dir user_desktop_file
   local temp_desktop_file backup_target
@@ -267,6 +267,7 @@ configure_default_desktop_apps() {
   local -a dolphin_candidates=(org.kde.dolphin.desktop dolphin.desktop)
   local -a ghostty_candidates=(com.mitchellh.ghostty.desktop ghostty.desktop)
   local -a vlc_candidates=(vlc.desktop org.videolan.VLC.desktop)
+  local -a image_candidates=(org.kde.gwenview.desktop gwenview.desktop org.gnome.Loupe.desktop loupe.desktop imv.desktop)
   local -a figcraft_candidates=(ai.storyteller.figcraft.desktop)
 
   if ! command -v xdg-mime >/dev/null 2>&1; then
@@ -345,6 +346,16 @@ configure_default_desktop_apps() {
     done
   done
 
+  for desktop_id in "${image_candidates[@]}"; do
+    for app_dir in "${application_dirs[@]}"; do
+      desktop_file="$app_dir/$desktop_id"
+      if [[ -f "$desktop_file" ]]; then
+        image_desktop=$desktop_id
+        break 2
+      fi
+    done
+  done
+
   for desktop_id in "${figcraft_candidates[@]}"; do
     for app_dir in "${figcraft_application_dirs[@]}"; do
       desktop_file="$app_dir/$desktop_id"
@@ -385,19 +396,32 @@ configure_default_desktop_apps() {
   fi
 
   if [[ -n "$vlc_desktop" ]]; then
-    loginfo "Definindo VLC como padrão para imagens, áudio e vídeo..."
+    loginfo "Definindo VLC como padrão para áudio e vídeo..."
     if [[ -r /usr/share/mime/types ]]; then
       while IFS= read -r mime_type; do
         case "$mime_type" in
-          image/*|audio/*|video/*)
+          audio/*|video/*)
             xdg-mime default "$vlc_desktop" "$mime_type" >/dev/null 2>&1 || true
             ;;
         esac
       done < /usr/share/mime/types
     fi
-    logsuccess "VLC será o padrão para imagens, áudio e vídeo."
+    logsuccess "VLC será o padrão para áudio e vídeo."
   else
     loginfo "VLC não encontrado; mantendo o padrão atual para mídia."
+  fi
+
+  if [[ -n "$image_desktop" ]]; then
+    loginfo "Definindo o visualizador de imagens padrão..."
+    if [[ -r /usr/share/mime/types ]]; then
+      while IFS= read -r mime_type; do
+        [[ "$mime_type" == image/* ]] || continue
+        xdg-mime default "$image_desktop" "$mime_type" >/dev/null 2>&1 || true
+      done < /usr/share/mime/types
+    fi
+    logsuccess "Imagens serão abertas por $image_desktop, não pelo VLC."
+  else
+    loginfo "Nenhum visualizador de imagens encontrado; mantendo o padrão atual para imagens."
   fi
 
   if [[ -n "$figcraft_desktop" ]] && command -v desktop-file-edit >/dev/null 2>&1; then
