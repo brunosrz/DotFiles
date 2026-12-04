@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+source_config="${UMBRIEL_CONFIG_SOURCE:-$HOME/.config/umbriel/config.toml}"
+source_config="$(readlink -f "$source_config")"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/umbriel"
+runtime_config="$state_dir/config-shift-wheel.toml"
+state_file="$state_dir/shift-wheel-focus"
+mkdir -p "$state_dir"
+
+state="off"
+[ -f "$state_file" ] && state="$(<"$state_file")"
+
+if [ "$state" = "on" ]; then
+  # Desabilita os dois atalhos sem tocar no arquivo versionado.
+  awk '!/^"Shift\\+Wheel(Up|Down)"[[:space:]]*=/' "$source_config" > "$runtime_config"
+  printf 'off\n' > "$state_file"
+  message='Shift + scroll desativado'
+else
+  cp -f "$source_config" "$runtime_config"
+  printf 'on\n' > "$state_file"
+  message='Shift + scroll ativado'
+fi
+
+umbriel config validate -c "$runtime_config" >/dev/null
+umbriel config-replace "$runtime_config"
+printf '%s\n' "$message"

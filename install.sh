@@ -2292,6 +2292,8 @@ bash "$REPO_DIR/scripts/setup_git_hooks"
 
 # Other configurations.
 backup_and_link "$REPO_DIR/tmux/.tmux.conf" "$HOME/.tmux.conf"
+backup_and_link "$REPO_DIR/scripts/toggle-umbriel-shift-wheel" \
+  "$HOME/.local/bin/toggle-umbriel-shift-wheel"
 ghostty_config_dir="$HOME/.config/ghostty"
 if [[ -L "$ghostty_config_dir" ]]; then
   relative_ghostty_dir=${ghostty_config_dir#"$HOME"/}

@@ -86,6 +86,7 @@ saturation = 1.1
 "Mod+F" = { action = "window-toggle-maximize-to-edges", repeat = false }
 "Mod+Shift+F" = { action = "window-toggle-fullscreen", repeat = false }
 "Mod+O" = { action = "overview-toggle", repeat = false }
+"Mod+Shift+Space" = { action = "spawn toggle-umbriel-shift-wheel", repeat = false }
 
 # Noctalia screenshot, audio, and brightness utilities.
 "Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
