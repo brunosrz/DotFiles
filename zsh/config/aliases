@@ -23,8 +23,13 @@ alias s='sudo'     # this is needed to use your aliases with sudo
 # Remove failed GitHub Actions runs from the repository in the current
 # directory.  Use after a generated repository alias, for example:
 #   to_infinity-projects-studio-entertainment; delete_actions_failure
-apagar_execucoes_com_falha() {
-  local repository ids run_id
+delete_actions_status() {
+  local status repository ids run_id
+  status=$1
+  [[ -n "$status" ]] || {
+    printf 'Uso: delete_actions_status <status>\n' >&2
+    return 2
+  }
 
   command -v gh >/dev/null 2>&1 || {
     printf 'GitHub CLI (gh) não está instalado.\n' >&2
@@ -38,7 +43,7 @@ apagar_execucoes_com_falha() {
   [[ -n "$repository" ]] || return 1
 
   while true; do
-    ids=$(gh run list --repo "$repository" --status failure --limit 100 \
+    ids=$(gh run list --repo "$repository" --status "$status" --limit 100 \
       --json databaseId --jq '.[].databaseId') || return 1
     [[ -z "$ids" ]] && break
     for run_id in "${(@f)ids}"; do
@@ -48,8 +53,25 @@ apagar_execucoes_com_falha() {
   done
 }
 
-# Compatibilidade com o nome curto usado nos aliases de repositório.
-alias delete_actions_failure='apagar_execucoes_com_falha'
+apagar_execucoes_com_falha() { delete_actions_status failure }
+delete_actions_failure() { delete_actions_status failure }
+delete_actions_success() { delete_actions_status success }
+delete_actions_skipped() { delete_actions_status skipped }
+delete_actions_cancelled() { delete_actions_status cancelled }
+delete_actions_queued() { delete_actions_status queued }
+delete_actions_in_progress() { delete_actions_status in_progress }
+delete_actions_neutral() { delete_actions_status neutral }
+delete_actions_stale() { delete_actions_status stale }
+delete_actions_startup_failure() { delete_actions_status startup_failure }
+delete_actions_action_required() { delete_actions_status action_required }
+
+# Remove todas as execuções listáveis, independentemente do estado.
+delete_actions_all() {
+  local status
+  for status in failure success skipped cancelled queued in_progress neutral stale startup_failure action_required; do
+    delete_actions_status "$status" || return $?
+  done
+}
 
 # Softwares
 alias brewupdate='brew update ; brew upgrade ; omz update ; brew cleanup'
