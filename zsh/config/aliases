@@ -73,6 +73,9 @@ delete_actions_all() {
   done
 }
 
+# Atalho curto para a limpeza completa.
+delete_actions() { delete_actions_all }
+
 # Softwares
 alias brewupdate='brew update ; brew upgrade ; omz update ; brew cleanup'
 alias zs='. ~/.zshenv ; . ~/.zshrc'  # recarregar config rápido
