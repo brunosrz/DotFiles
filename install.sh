@@ -559,7 +559,10 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
       ;;
   esac
   if [[ "$(uname -m)" == x86_64 ]]; then
-    required_commands+=(linuxtoys winboat womic)
+    # LinuxToys is an optional Rust-heavy AUR app.  Do not make a full
+    # desktop setup fail only because its build needs several GiB of free
+    # space (especially on small root volumes).
+    required_commands+=(winboat womic)
   fi
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
@@ -852,6 +855,16 @@ install_arch_aur_apps() {
     if (( installed )); then
       logsuccess "$aur_package já instalado; pulando."
       continue
+    fi
+
+    if [[ "$aur_package" == linuxtoys-bin ]]; then
+      local available_kib
+      available_kib=$(df --output=avail -k "$HOME" 2>/dev/null | tail -n 1 | tr -d '[:space:]')
+      if [[ "$available_kib" =~ ^[0-9]+$ ]] && (( available_kib < 8388608 )); then
+        loginfo "Espaço livre insuficiente para compilar linuxtoys-bin (necessários ~8 GiB); pulando este app opcional."
+        loginfo "Libere espaço e instale depois com: yay -S linuxtoys-bin"
+        continue
+      fi
     fi
 
     if [[ "${OM_INSTALL_ASSUME_YES:-0}" == 1 ]]; then
