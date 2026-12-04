@@ -1,6 +1,7 @@
 # Umbriel compositor setup for the Noctalia desktop session.
 [general]
-autostart = ["systemctl --user restart noctalia.service"]
+# Umbriel starts Noctalia after publishing the graphical session environment.
+autostart = ["noctalia"]
 mod_key = "Super"
 xwayland = true
 
