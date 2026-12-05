@@ -2471,6 +2471,15 @@ if command -v flatpak >/dev/null 2>&1; then
       fi
     done
 
+    # Migrate the old GitDesktop AppImage installation to the Flathub app.
+    if flatpak_app_is_installed io.github.shiftey.Desktop; then
+      rm -f "$HOME/.local/opt/gitdesktop/GitDesktop.AppImage" \
+        "$HOME/.local/bin/gitdesktop" \
+        "$HOME/.local/share/applications/GitDesktop.desktop"
+      rmdir "$HOME/.local/opt/gitdesktop" 2>/dev/null || true
+      logsuccess "GitDesktop migrado para o Flatpak; AppImage antigo removido."
+    fi
+
   else
     loginfo "Flathub ausente; pulando instalação dos aplicativos Flatpak."
   fi
