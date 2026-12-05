@@ -155,8 +155,20 @@ running() {
   [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "llama-server" ]
 }
 
+healthy() {
+  curl -fsS --max-time 2 -H "Authorization: Bearer $API_KEY" \
+    "http://127.0.0.1:$PORT/health" >/dev/null 2>&1
+}
+
 start() {
-  if running; then echo "Servidor já está em execução (PID $(cat "$PID"))."; return; fi
+  if healthy; then
+    echo "Servidor já está em execução em http://$HOST:$PORT"
+    return 0
+  fi
+  if running; then
+    echo "Servidor já está carregando (PID $(cat "$PID"))."
+    return 0
+  fi
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
   : > "$LOG"
   nohup llama-server --model "$MODEL" --alias "$MODEL_ALIAS" --host "$HOST" \
@@ -167,16 +179,20 @@ start() {
   echo $! > "$PID"
   echo "Aguardando o modelo carregar..."
   for ((i = 0; i < 120; i++)); do
+    if healthy; then
+      echo "Servidor pronto em http://$HOST:$PORT"
+      return 0
+    fi
     if ! running; then
+      sleep 1
+      healthy && {
+        echo "Servidor pronto em http://$HOST:$PORT"
+        return 0
+      }
       echo "Falha ao iniciar o servidor."
       tail -n 30 "$LOG"
       rm -f "$PID"
       return 1
-    fi
-    if curl -fsS --max-time 2 -H "Authorization: Bearer $API_KEY" \
-      "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
-      echo "Servidor pronto em http://$HOST:$PORT"
-      return 0
     fi
     sleep 1
   done
