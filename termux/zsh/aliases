@@ -81,7 +81,7 @@ ai-laya() {
   LAYA_DEVICE="${LAYA_DEVICE:-cpu}" \
   LAYA_MODELS="${LAYA_MODELS:-multilingual}" \
   LAYA_PRELOAD="${LAYA_PRELOAD:-1}" \
-  laya-serve --host "${LAYA_HOST:-0.0.0.0}" --port "${LAYA_PORT:-8123}"
+  laya-serve --host "${LAYA_HOST:-127.0.0.1}" --port "${LAYA_PORT:-8123}"
 }
 
 ai-tmux() {
