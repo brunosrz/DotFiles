@@ -49,10 +49,14 @@ ai-config --help # presets de RAM, contexto, threads e lote
 ai-help       # lista todos os aliases
 ```
 
-### Laya no Vectora
+### Laya no Vectora (experimental)
 
-O Laya é um provider de decisões tipadas, não um provider de chat. Depois de
-instalar e iniciar `ai-laya`, configure no Vectora o endpoint:
+O Laya é um provider de decisões tipadas, não um provider de chat. A instalação
+oficial depende de PyTorch e não é disponibilizada automaticamente no Termux
+Android ARM64; esta configuração fica preparada para quando houver um build
+compatível ou quando o Laya for executado em outro host.
+
+Depois de instalar e iniciar `ai-laya` em um host compatível, configure no Vectora o endpoint:
 
 ```text
 http://100.115.214.83:8123/v1/systemone
