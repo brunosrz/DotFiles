@@ -334,6 +334,24 @@ HELP
 EOF
 chmod 700 "$PREFIX/bin/ai-help"
 
+cat > "$PREFIX/bin/ai-monitor" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+while true; do
+  clear
+  printf '=== llama-server ===\n'
+  ps -A -o PID,RSS,CPU,ARGS 2>/dev/null | grep '[l]lama-server' || true
+  printf '\n=== memória ===\n'
+  free -h 2>/dev/null || head -5 /proc/meminfo
+  printf '\n=== temperatura ===\n'
+  for sensor in /sys/class/thermal/thermal_zone*/temp; do
+    [ -r "$sensor" ] || continue
+    awk '{printf "%.1f°C\n", $1/1000}' "$sensor"
+  done
+  sleep 2
+done
+EOF
+chmod 700 "$PREFIX/bin/ai-monitor"
+
 cat > "$PREFIX/bin/dotfiles-update" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
