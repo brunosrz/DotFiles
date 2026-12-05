@@ -89,7 +89,7 @@ pkg update -y
 pkg upgrade -y
 
 info "Instalando dependências"
-pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp
+pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp ncurses ncurses-utils
 hash -r
 git config --global http.version HTTP/1.1
 if ! command -v openssl >/dev/null 2>&1; then
@@ -127,6 +127,9 @@ info "Instalando Zsh e aliases"
 install_file "$TERMUX_DIR/zsh/.zshrc" "$HOME/.zshrc"
 install_file "$TERMUX_DIR/zsh/aliases" "$HOME/.termux/aliases"
 install_file "$TERMUX_DIR/.tmux.conf" "$HOME/.tmux.conf"
+if ! command -v infocmp >/dev/null 2>&1; then
+  printf 'Aviso: infocmp não foi encontrado; instale ncurses-utils se o tmux remoto reclamar de terminfo.\n' >&2
+fi
 if [ "${SHELL:-}" != "$PREFIX/bin/zsh" ]; then
   chsh -s "$PREFIX/bin/zsh" 2>/dev/null || true
 fi
@@ -329,6 +332,8 @@ tm-new         criar sessão tmux
 tm-list        listar sessões tmux
 ip-local       mostrar IPs locais
 ip-tailnet     mostrar IP Tailscale
+ssh-start      iniciar SSH do Termux na porta 8022 para acesso pelo PC
+ssh-status     verificar estado do SSH do Termux
 dotfiles-update atualizar DotFiles com HTTP/1.1 e fetch raso
 HELP
 EOF
@@ -404,6 +409,24 @@ chmod 600 "$config"
 echo 'Configuração atualizada. Use ai restart para aplicar.'
 EOF
 chmod 700 "$PREFIX/bin/ai-config"
+
+cat > "$PREFIX/bin/termux-ssh-start" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+pkill sshd 2>/dev/null || true
+exec sshd -o ListenAddress=0.0.0.0 -o PasswordAuthentication=yes -p "${TERMINAL_SSH_PORT:-8022}"
+EOF
+chmod 700 "$PREFIX/bin/termux-ssh-start"
+
+cat > "$PREFIX/bin/termux-ssh-status" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+if pgrep -x sshd >/dev/null 2>&1; then
+  echo "sshd ativo (porta padrão do Termux: 8022)"
+else
+  echo 'sshd parado; execute: termux-ssh-start'
+fi
+EOF
+chmod 700 "$PREFIX/bin/termux-ssh-status"
 
 if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then
   info "Compilando TurboQuant para Android ARM64"
