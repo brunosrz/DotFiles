@@ -274,5 +274,26 @@ echo "Binário TurboQuant instalado em $root/bin/llama-server-turbo"
 EOF
 chmod 700 "$PREFIX/bin/ai-turbo-build"
 
+cat > "$PREFIX/bin/ai-help" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+cat <<'HELP'
+ai-start       iniciar servidor
+ai-stop        parar servidor
+ai-status      mostrar estado
+ai-logs        acompanhar log
+ai-restart     reiniciar servidor
+ai-turbo       iniciar TurboQuant experimental na porta 8081
+ai-turbo-build compilar fork TurboQuant para Android ARM64
+ai-tmux        abrir painel tmux de IA
+ai-monitor     monitorar CPU/RAM/temperatura
+tm             sessão tmux principal
+tm-new         criar sessão tmux
+tm-list        listar sessões tmux
+ip-local       mostrar IPs locais
+ip-tailnet     mostrar IP Tailscale
+HELP
+EOF
+chmod 700 "$PREFIX/bin/ai-help"
+
 printf '\nInstalação concluída. Execute: ai start\n'
 printf 'API local: http://127.0.0.1:8080/v1\n'
