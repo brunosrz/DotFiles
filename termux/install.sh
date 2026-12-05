@@ -285,8 +285,14 @@ src="$root/src/lune-turboquant"
 mkdir -p "$root/src" "$root/bin"
 pkg install -y git clang cmake make
 if [[ ! -d "$src/.git" ]]; then
-  git clone https://github.com/CoderDayton/lune-turboquant.git "$src"
+  git -c http.version=HTTP/1.1 clone --depth=1 --filter=blob:none \
+    https://github.com/CoderDayton/lune-turboquant.git "$src" || {
+    rm -rf "$src"
+    git -c http.version=HTTP/1.1 clone --depth=1 \
+      https://github.com/CoderDayton/lune-turboquant.git "$src"
+  }
 else
+  git -C "$src" -c http.version=HTTP/1.1 fetch --depth=1 --prune origin main
   git -C "$src" pull --ff-only
 fi
 cmake -S "$src" -B "$src/build" -DGGML_NATIVE=OFF -DGGML_CPU=ON -DGGML_OPENMP=OFF
