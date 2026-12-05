@@ -116,3 +116,6 @@ refresh_repo_aliases() {
 # Tree ignorando .git, __pycache__, node_modules, .venv, dist, .DS_Store
 alias tre="tree --prune -a -C -I '__pycache__|node_modules|.git|.venv|dist|.DS_Store|*.egg*|.pytest_cache|.ruff_cache'"
 alias j="just"
+
+# Inicia os painéis da IA no celular via SSH/Tailscale.
+alias llama-start="ssh -t celular-ai 'export TERM=xterm-256color; source ~/.zshrc; ai-tmux'"
