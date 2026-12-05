@@ -245,7 +245,7 @@ turbo() {
   }
   mkdir -p "$AI_HOME/logs" "$AI_HOME/run"
   nohup "$binary" --model "$MODEL" --alias "$MODEL_ALIAS-turbo" \
-    --host "$HOST" --port "$((PORT + 1))" --ctx-size 2048 \
+    --host "$HOST" --port "$((PORT + 1))" --ctx-size "$CONTEXT" \
     --threads "$THREADS" --threads-batch "$THREADS" --batch-size 32 \
     --ctk turbo3 --ctv turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \
     --jinja >>"$AI_HOME/logs/turbo.log" 2>&1 &
