@@ -588,7 +588,7 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
     podman podman-compose xfreerdp3 protoc rsvg-convert
     nmcli nm-connection-editor wpctl
     pavucontrol upower brightnessctl wl-copy yay code onboard wvkbd-mobintl
-    chatgpt claude-desktop dolphin missioncenter gearlever warehouse flatseal
+    chatgpt claude-desktop dolphin konsole missioncenter gearlever warehouse flatseal
     obsidian podman-desktop GitDesktop ghostty qt6ct qt6ct-kde
     adw-gtk-theme breeze-icons less xdg-desktop-portal-kde xdg-terminal-exec
   )
@@ -921,7 +921,7 @@ install_arch_aur_apps() {
 }
 
 install_arch_selected_desktop() {
-  local -a native_packages=(noctalia noctalia-greeter greetd)
+  local -a native_packages=(noctalia noctalia-greeter greetd konsole)
   local -a aur_packages=()
   local -a pacman_options=(-S --needed)
   [[ "$OP_SYSTEM" == arch ]] || return 0
