@@ -18,7 +18,14 @@ chmod +x install.sh
 ```
 
 O script cria `~/ai`, instala `llama.cpp`, baixa o modelo configurado e cria o
-comando `ai`.
+comando `ai`. A instalação é idempotente: backups das configurações existentes
+ficam em `~/.termux-backups/` e a chave da API permanece apenas em
+`~/ai/config/server.conf`.
+
+Também instala automaticamente Zsh, ncurses/terminfo, tmux, OpenSSH, Tailscale
+(quando já disponível), ferramentas de rede e monitoramento. O `TERM` é
+normalizado para `xterm-256color`, evitando o erro `can't find terminfo
+database` em sessões SSH vindas do Arch Linux.
 
 As configurações visuais ficam em `.termux/`. O arquivo `font.ttf` é opcional:
 o instalador não inclui uma fonte binária no repositório; se você adicionar uma
@@ -34,6 +41,20 @@ ai restart     # reinicia
 ai config      # mostra a configuração
 ai turbo       # inicia TurboQuant experimental na porta 8081
 ai-turbo-build # compila o fork TurboQuant para Android ARM64
+ai-tmux       # abre os painéis da IA (llama.cpp, logs e monitor)
+ai-tmux --no-turbo # abre sem o painel/servidor TurboQuant
+ai-monitor    # monitor contínuo de CPU, RAM, swap e temperatura
+ai-config --help # presets de RAM, contexto, threads e lote
+ai-help       # lista todos os aliases
+```
+
+Para aplicar perfis de memória sem editar arquivos manualmente:
+
+```sh
+ai-config --preset min     # perfil para cerca de 2 GiB livres
+ai-config --preset normal  # perfil para cerca de 4 GiB livres
+ai-config --preset extra   # perfil para cerca de 6 GiB livres
+ai restart
 ```
 
 ## TurboQuant e PolarQuant (experimental)
@@ -49,6 +70,9 @@ Por padrão, a API escuta na porta `8080` em todas as interfaces. Para o
 notebook, use o IP Wi-Fi do celular ou o endereço Tailscale, por exemplo
 `http://100.x.y.z:8080`.
 
+O servidor TurboQuant usa a porta `8081` quando iniciado. Os dois processos
+possuem logs separados em `~/ai/logs/server.log` e `~/ai/logs/turbo.log`.
+
 O arquivo `~/ai/config/server.conf` permite trocar modelo, contexto, threads e
 porta sem reinstalar. A chave da API é gerada localmente e não é versionada.
 
@@ -58,4 +82,64 @@ O instalador também aplica `.tmux.conf`, usando Zsh, UTF-8, true color, mouse e
 um prefixo `Ctrl-A`. Os atalhos principais são `Ctrl-A |` para dividir na
 horizontal, `Ctrl-A -` para dividir na vertical e `Ctrl-A h/j/k/l` para navegar
 entre painéis. O alias `tm` anexa à sessão `main` ou cria essa sessão.
+
+`ai-tmux` cria uma sessão chamada `ai` com até quatro painéis:
+
+1. servidor llama.cpp;
+2. log do llama.cpp;
+3. monitor de CPU/RAM/swap/temperatura;
+4. log do TurboQuant, quando o binário experimental existe.
+
+O quarto painel pode ficar sem texto enquanto o TurboQuant não escreve novas
+linhas; ele é um `tail -F` aguardando eventos, não um shell travado.
+
+## Acesso remoto por SSH e Tailscale
+
+No celular, o instalador fornece:
+
+```sh
+ssh-start       # inicia sshd em 0.0.0.0:8022
+ssh-status      # verifica se o sshd está ativo
+```
+
+No Arch Linux, conecte usando o IP Tailscale do celular:
+
+```sh
+ssh -t -p 8022 u0_a424@100.115.214.83 \
+  'export TERM=xterm-256color; source ~/.zshrc; ai-tmux'
+```
+
+Para acompanhar um log sem abrir tmux:
+
+```sh
+ssh -p 8022 u0_a424@100.115.214.83 \
+  'tail -f ~/ai/logs/server.log'
+```
+
+O usuário SSH é o usuário do Termux. Defina a senha no celular com `passwd`.
+O acesso usa a porta 8022, não a porta 22 padrão de servidores Linux.
+
+## Diagnóstico rápido
+
+```sh
+ai status
+ai logs
+curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/v1/models
+termux-ssh-status
+```
+
+Se o Vectora estiver no Arch Linux, teste o caminho completo pelo Tailscale:
+
+```sh
+curl http://100.115.214.83:8080/v1/chat/completions \
+  -H "Authorization: Bearer $AI_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen-local","messages":[{"role":"user","content":"Olá, celular"}]}'
+```
+
+O build atual usa CPU ARM/NEON; a mensagem `no usable GPU found` é esperada.
+Erros informando que o número de tokens excede o contexto indicam limite de
+memória/contexto, não falha de rede. Nunca versionar ou publicar a chave real
+da API; se ela for exposta, gere outra em `~/ai/config/server.conf`.
 
