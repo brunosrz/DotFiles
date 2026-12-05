@@ -1682,6 +1682,15 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
+    # 9Router's published CLI currently imports Next.js from its custom
+    # server, but some releases omit it from dependencies. Keep the runtime
+    # dependency in Bun's global module path so `9router` starts reliably.
+    if [[ -x "$BUN_INSTALL/bin/9router" ]] &&
+      [[ ! -d "$BUN_INSTALL/install/global/node_modules/next" ]]; then
+      run_install_job "Repair 9Router Next.js runtime" \
+        "$bun_executable" add --global next@latest react@19 react-dom@19
+    fi
+
     if [[ ! -x "$BUN_INSTALL/bin/wrangler" ]]; then
       run_install_job "Install Cloudflare Wrangler with Bun" \
         "$bun_executable" add --global wrangler
