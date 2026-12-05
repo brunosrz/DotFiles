@@ -284,7 +284,7 @@ ai-logs        acompanhar log
 ai-restart     reiniciar servidor
 ai-turbo       iniciar TurboQuant experimental na porta 8081
 ai-turbo-build compilar fork TurboQuant para Android ARM64
-ai-tmux        abrir painel tmux de IA
+ai-tmux        abrir painel tmux de IA (use --no-turbo para omitir TurboQuant)
 ai-monitor     monitorar CPU/RAM/temperatura
 tm             sessão tmux principal
 tm-new         criar sessão tmux
