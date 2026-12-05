@@ -77,7 +77,12 @@ pkg update -y
 pkg upgrade -y
 
 info "Instalando dependências"
-pkg install -y bash coreutils curl git jq openssh openssl procps tmux htop zsh llama-cpp
+pkg install -y bash coreutils curl git jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp
+hash -r
+if ! command -v openssl >/dev/null 2>&1; then
+  printf 'openssl-tool foi instalado, mas o executável não está no PATH do Termux.\n' >&2
+  exit 1
+fi
 
 mkdir -p "$MODEL_DIR" "$CONFIG_DIR" "$AI_HOME/logs" "$AI_HOME/run" "$HOME/.termux"
 chmod 700 "$CONFIG_DIR" "$AI_HOME"
