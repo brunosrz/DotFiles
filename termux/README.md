@@ -51,10 +51,24 @@ ai-help       # lista todos os aliases
 Para aplicar perfis de memória sem editar arquivos manualmente:
 
 ```sh
-ai-config --preset min     # perfil para cerca de 2 GiB livres
-ai-config --preset normal  # perfil para cerca de 4 GiB livres
-ai-config --preset extra   # perfil para cerca de 6 GiB livres
+# Perfil mínimo: aproximadamente 2 GiB de RAM livre
+ai-config --preset min
+
+# Perfil normal: aproximadamente 4 GiB de RAM livre (recomendado)
+ai-config --preset normal
+
+# Perfil extra: aproximadamente 6 GiB de RAM livre
+ai-config --preset extra
+
+# Recarregar o servidor com o novo perfil
 ai restart
+```
+
+O comando correto é `ai-config` (com hífen), e não `ai config`. Para conferir
+os valores aplicados sem exibir a chave da API:
+
+```sh
+ai-config --show
 ```
 
 ## TurboQuant e PolarQuant (experimental)
