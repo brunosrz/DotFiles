@@ -3,6 +3,14 @@
 Estes são meus dotfiles pessoais para Linux. Eles instalam o ambiente que uso
 no dia a dia e refletem minhas preferências.
 
+O repositório também inclui uma configuração de IA local. A pasta
+[`termux/`](termux/) prepara um Android com Termux, `llama.cpp`, um modelo GGUF
+leve e o comando `ai` para servir uma API compatível com OpenAI pela rede local
+ou Tailscale. No instalador principal do Linux, depois da escolha de Niri,
+Umbriel ou manter a sessão, existe uma pergunta separada para preparar
+`llama.cpp` e `~/ai`; a resposta padrão é não, portanto a IA local nunca é
+instalada sem escolha explícita.
+
 Este repositório tem como alvo somente o Linux.
 
 O instalador oferece suporte a Ubuntu/Pop!_OS, Debian, Fedora (incluindo Fedora

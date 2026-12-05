@@ -502,6 +502,7 @@ case "$(uname -s)" in
 esac
 
 ARCH_DESKTOP_CHOICE=keep
+LOCAL_AI_CHOICE=none
 select_arch_desktop() {
   local choice=${OM_INSTALL_ARCH_DESKTOP:-}
   [[ "$OP_SYSTEM" == arch ]] || return 0
@@ -529,6 +530,23 @@ select_arch_desktop() {
 }
 
 select_arch_desktop
+
+select_local_ai() {
+  local choice=${OM_INSTALL_LOCAL_AI:-}
+  if [[ -z "$choice" && "${OM_INSTALL_ASSUME_YES:-0}" != 1 && -t 0 ]]; then
+    printf '\n%s\n' \
+      'Configurar servidor local de IA com llama.cpp?' \
+      '  1) Sim: instalar llama.cpp e preparar ~/ai' \
+      '  2) Não: prosseguir sem configurar IA local (padrão)'
+    read -r -p 'Opção [não]: ' choice
+  fi
+  case "${choice,,}" in
+    1|sim|yes|true) LOCAL_AI_CHOICE=configure; loginfo 'IA local selecionada: llama.cpp.' ;;
+    *) LOCAL_AI_CHOICE=none; loginfo 'IA local não selecionada; nenhuma configuração de llama.cpp será aplicada.' ;;
+  esac
+}
+
+select_local_ai
 
 if [[ "$OP_SYSTEM" == nixos ]]; then
   add_install_path \
@@ -2280,6 +2298,41 @@ fi
 
 # Configuration symlinks.
 loginfo "Criando links de configuração..."
+
+configure_local_ai() {
+  [[ "$LOCAL_AI_CHOICE" == configure ]] || return 0
+  if ! command -v llama-server >/dev/null 2>&1; then
+    case "$OP_SYSTEM" in
+      arch)
+        run_install_job "Install llama.cpp" sudo pacman -S --needed llama.cpp || return $?
+        ;;
+      ubuntu|pop|debian)
+        if apt-cache show llama-cpp >/dev/null 2>&1; then
+          run_install_job "Install llama.cpp" sudo apt-get install -y llama-cpp || return $?
+        else
+          loginfo "llama.cpp não está disponível no APT desta distribuição; pulando IA local."
+          return 0
+        fi
+        ;;
+      *)
+        loginfo "Nenhum pacote llama.cpp suportado para esta distribuição; pulando IA local."
+        return 0
+        ;;
+    esac
+  fi
+  mkdir -p "$HOME/ai/config" "$HOME/ai/models" "$HOME/ai/logs" "$HOME/ai/run"
+  if [[ ! -f "$HOME/ai/config/server.conf" ]]; then
+    umask 077
+    printf 'MODEL="%s"\nMODEL_ALIAS="qwen-local"\nHOST="127.0.0.1"\nPORT="8080"\nCONTEXT="2048"\nTHREADS="%s"\nBATCH="128"\nGPU_LAYERS="0"\n' \
+      "$HOME/ai/models/qwen2.5-1.5b-instruct-q4_k_m.gguf" "$(nproc 2>/dev/null || printf 4)" \
+      >"$HOME/ai/config/server.conf"
+    umask 022
+  fi
+  logsuccess "llama.cpp instalado; configuração criada em ~/ai/config/server.conf."
+  loginfo "Baixe um modelo GGUF para ~/ai/models e use llama-server com essa configuração."
+}
+
+configure_local_ai
 
 mkdir -p "$HOME/.config"
 mkdir -p "$HOME/.config/dotfiles"
