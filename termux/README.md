@@ -89,6 +89,10 @@ possuem logs separados em `~/ai/logs/server.log` e `~/ai/logs/turbo.log`.
 
 O arquivo `~/ai/config/server.conf` permite trocar modelo, contexto, threads e
 porta sem reinstalar. A chave da API é gerada localmente e não é versionada.
+O instalador não reduz automaticamente o contexto por causa da RAM disponível:
+o `llama-server` usa exatamente os valores do preset escolhido. Se o perfil
+exigir mais memória do que o Android consegue fornecer, o processo pode falhar
+ou ser encerrado pelo sistema; nesse caso, escolha manualmente um preset menor.
 
 ## tmux
 

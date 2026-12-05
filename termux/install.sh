@@ -198,18 +198,9 @@ start() {
   fi
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
   : > "$LOG"
-  local context="$CONTEXT" batch="$BATCH"
-  # Android may report little immediately available memory even when the
-  # model fits normally. Reduce transient allocations instead of letting the
-  # kernel kill llama-server while it is loading.
-  if awk '/MemAvailable:/ { exit ($2 < 3145728 ? 0 : 1) }' /proc/meminfo; then
-    context=1024
-    batch=32
-    echo "Pouca RAM disponível; usando contexto 1024 e lote 32." >> "$LOG"
-  fi
   nohup llama-server --model "$MODEL" --alias "$MODEL_ALIAS" --host "$HOST" \
-    --port "$PORT" --ctx-size "$context" --threads "$THREADS" \
-    --threads-batch "$THREADS" --batch-size "$batch" \
+    --port "$PORT" --ctx-size "$CONTEXT" --threads "$THREADS" \
+    --threads-batch "$THREADS" --batch-size "$BATCH" \
     --n-gpu-layers "$GPU_LAYERS" --parallel 1 --cache-ram 0 \
     --api-key "$API_KEY" \
     --jinja >> "$LOG" 2>&1 &
