@@ -1674,11 +1674,15 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
-    if [[ ! -x "$BUN_INSTALL/bin/9router" ]]; then
+    router_version=""
+    if [[ -f "$BUN_INSTALL/install/global/node_modules/9router/package.json" ]]; then
+      router_version=$(node -p "require('$BUN_INSTALL/install/global/node_modules/9router/package.json').version" 2>/dev/null || true)
+    fi
+    if [[ ! -x "$BUN_INSTALL/bin/9router" ]] || [[ "$router_version" != 0.5.128 ]]; then
       loginfo "Instalando 9Router CLI..."
 
       run_install_job "Install 9Router with Bun" \
-        "$bun_executable" add --global 9router@latest
+        "$bun_executable" add --global 9router@0.5.128
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
