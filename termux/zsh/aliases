@@ -8,8 +8,71 @@ alias ai-logs='ai logs'
 alias ai-restart='ai restart'
 alias ai-turbo='ai turbo'
 alias ai-turbo-build='command ai-turbo-build'
-alias ai-help='printf "%s\n" "ai-start  iniciar servidor" "ai-stop   parar servidor" "ai-status estado do servidor" "ai-logs   acompanhar log" "ai-restart reiniciar servidor" "ai-turbo  iniciar TurboQuant experimental na porta 8081" "ai-turbo-build compilar fork TurboQuant para ARM64" "ai-tmux   abrir painel tmux de IA (--no-turbo omite TurboQuant)" "ai-monitor monitorar CPU/RAM" "tm  sessão tmux principal" "tm-new    nova sessão tmux" "tm-list   listar sessões" "ip-local  IPs locais" "ip-tailnet IP Tailscale"'
+alias ai-help='printf "%s\n" "ai-start  iniciar servidor" "ai-stop   parar servidor" "ai-status estado do servidor" "ai-logs   acompanhar log" "ai-restart reiniciar servidor" "ai-turbo  iniciar TurboQuant experimental na porta 8081" "ai-turbo-build compilar fork TurboQuant para ARM64" "ai-models  listar modelos GGUF" "ai-tmux   selecionar modelo e abrir painéis de IA (--no-turbo omite TurboQuant)" "ai-monitor monitorar CPU/RAM" "tm  sessão tmux principal" "tm-new    nova sessão tmux" "tm-list   listar sessões" "ip-local  IPs locais" "ip-tailnet IP Tailscale"'
 alias ai-monitor='while true; do clear; printf "=== llama-server ===\n"; ps -A -o PID,RSS,CPU,ARGS 2>/dev/null | grep "[l]lama-server" || true; printf "\n=== memória ===\n"; free -h 2>/dev/null || cat /proc/meminfo | head -5; printf "\n=== temperatura ===\n"; for f in /sys/class/thermal/thermal_zone*/temp; do [ -r "$f" ] && awk "{printf \"%.1f°C\\n\", \\$1/1000}" "$f"; done; sleep 2; done'
+ai-models() {
+  local -a models
+  models=("$HOME"/ai/models/*.gguf(N))
+  if (( ${#models[@]} == 0 )); then
+    print "Nenhum modelo GGUF encontrado em $HOME/ai/models" >&2
+    return 1
+  fi
+  printf '%s\n' "${models[@]##*/}"
+}
+
+ai-models-install() {
+  local -A urls
+  local name url out
+  urls=(
+    qwen3.5-0.8b-q4_0 'https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_0.gguf'
+    qwen2.5-coder-1.5b 'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf'
+    llama-3.2-1b 'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf'
+    smollm2-1.7b 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf'
+    tinyllama-1.1b 'https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf'
+  )
+  mkdir -p "$HOME/ai/models"
+  for name in ${(k)urls}; do
+    out="$HOME/ai/models/$name.gguf"
+    [[ -s "$out" ]] && { print "Já existe: $out"; continue; }
+    url="${urls[$name]}"
+    print "Baixando $name (até 2B parâmetros)..."
+    curl --fail --location --retry 5 --retry-delay 3 --continue-at - "$url" -o "$out.part" || { rm -f "$out.part"; return 1; }
+    mv "$out.part" "$out"
+  done
+}
+
+ai-select-model() {
+  local -a models
+  local choice selected config tmp
+  models=("$HOME"/ai/models/*.gguf(N))
+  if (( ${#models[@]} == 0 )); then
+    print "Nenhum modelo GGUF encontrado em $HOME/ai/models" >&2
+    return 1
+  fi
+  print "Modelos disponíveis:"
+  local i=1
+  for model in "${models[@]}"; do
+    printf '  %d) %s\n' "$i" "${model##*/}"
+    ((i++))
+  done
+  while true; do
+    read "choice?Escolha o modelo [1-${#models[@]}]: "
+    [[ "$choice" == <-> ]] && (( choice >= 1 && choice <= ${#models[@]} )) && break
+    print 'Escolha inválida.' >&2
+  done
+  selected="${models[$choice]}"
+  config="$HOME/ai/config/server.conf"
+  tmp="${config}.tmp.$$"
+  awk -v model="$selected" '
+    BEGIN { updated = 0 }
+    /^MODEL=/ { print "MODEL=\"" model "\""; updated = 1; next }
+    { print }
+    END { if (!updated) print "MODEL=\"" model "\"" }
+  ' "$config" > "$tmp" && mv "$tmp" "$config"
+  chmod 600 "$config"
+  print "Modelo selecionado: ${selected##*/}"
+}
+
 ai-tmux() {
   local no_turbo=0
   [[ "${1:-}" == --no-turbo ]] && no_turbo=1
@@ -17,6 +80,7 @@ ai-tmux() {
     tmux attach-session -t ai
     return
   fi
+  ai-select-model || return
   if (( ! no_turbo )) && [[ -x "$HOME/ai/bin/llama-server-turbo" ]]; then
     tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai turbo; ai start; exec zsh -l'"
   else
