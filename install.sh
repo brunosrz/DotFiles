@@ -2494,7 +2494,7 @@ if command -v flatpak >/dev/null 2>&1; then
         "$HOME/.local/bin/gitdesktop" \
         "$HOME/.local/share/applications/GitDesktop.desktop"
       rmdir "$HOME/.local/opt/gitdesktop" 2>/dev/null || true
-      logsuccess "GitDesktop migrado para o Flatpak; AppImage antigo removido."
+      logsuccess "GitHub Desktop migrado para o Flatpak; AppImage antigo removido."
     fi
 
   else
