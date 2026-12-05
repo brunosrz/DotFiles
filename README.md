@@ -79,8 +79,8 @@ pacotes comunitários AUR em Arch x64. WinBoat requer virtualização KVM
 habilitada; o instalador inclui Podman, Podman Compose e FreeRDP 3. Ghostty é
 instalado pelo pacote nativo quando disponível; no Pop!_OS/Ubuntu 24.04 ou
 26.04, usa o instalador de `.deb` compatível.
-pnpm, Prettier, Claude Code, OmniRoute, Wrangler (Cloudflare Workers) e Vercel
-CLI são instalados globalmente pelo Bun; o CLI do OmniRoute é `omniroute`.
+pnpm, Prettier, Claude Code, 9Router, Wrangler (Cloudflare Workers) e Vercel
+CLI são instalados globalmente pelo Bun; o CLI do 9Router é `9router`.
 Claude Desktop (beta) é instalado pelo repositório APT oficial em Pop!_OS e
 Ubuntu x86-64/ARM64, com verificação da chave de assinatura; em Arch, o
 instalador usa o pacote comunitário AUR que reempacota o build Linux oficial.
@@ -92,8 +92,8 @@ Depois da suíte Python, o instalador instala a versão estável mais recente do
 quando ainda não estiver presente, configura Rust stable pelo rustup com
 rustfmt, Clippy, rust-analyzer e rust-src, e instala Gitleaks globalmente com
 Go. Os binários ficam em diretórios do usuário incluídos no PATH.
-Em sessões gráficas, também habilita o OmniRoute para iniciar no login em modo
-bandeja, usando o comando de autostart próprio do projeto.
+O 9Router é instalado como CLI global pelo Bun; sua configuração e inicialização
+seguem o fluxo próprio do projeto.
 As seleções de pacotes estão em [`config/packages.list`](config/packages.list)
 e se aplicam às distribuições Linux compatíveis. Os IDs das distribuições e os
 gerenciadores de pacotes estão em
@@ -120,7 +120,7 @@ Antes de executar qualquer coisa, abra `install.sh` e confira o que ele faz. O
 script instala pacotes e configura o shell, Git, GitHub CLI (`gh`), Ghostty,
 tmux, GitDesktop, Dolphin, Mission Center, CopyQ, Gear Lever, Podman Desktop,
 Warehouse, Flatseal, Obsidian, VLC, teclado virtual Onboard, LinuxToys, WinBoat e
-OmniRoute, RustDesk, Tailscale e os clientes/servidores OpenSSH. No Pop!_OS/Ubuntu também instala
+9Router, RustDesk, Tailscale e os clientes/servidores OpenSSH. No Pop!_OS/Ubuntu também instala
 Onboard e wvkbd como teclados virtuais. O wvkbd é voltado a sessões Wayland
 baseadas em wlroots; Onboard continua disponível como alternativa.
 CopyQ mantém um histórico pesquisável da área de transferência; os atalhos

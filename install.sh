@@ -619,7 +619,7 @@ elif [[ "$OP_SYSTEM" != alpine && "$OP_SYSTEM" != nixos ]]; then
   required_commands+=(pyenv)
 fi
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
-  required_commands+=(node npm pnpm prettier bun claude omniroute wrangler vercel uv pyright ruff ty scons pre-commit)
+  required_commands+=(node npm pnpm prettier bun claude 9router wrangler vercel uv pyright ruff ty scons pre-commit)
   if [[ "$OP_SYSTEM" == nixos ]]; then
     required_commands+=(go gofmt rustc cargo rustfmt rust-analyzer gitleaks)
   else
@@ -1603,7 +1603,7 @@ else
   fi
 fi
 
-# Bun, Claude Code and OmniRoute.
+# Bun, Claude Code and 9Router.
 if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
 
   if [[ "$OP_SYSTEM" == nixos ]]; then
@@ -1643,11 +1643,11 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
-    if [[ ! -x "$BUN_INSTALL/bin/omniroute" ]]; then
-      loginfo "Instalando OmniRoute CLI..."
+    if [[ ! -x "$BUN_INSTALL/bin/9router" ]]; then
+      loginfo "Instalando 9Router CLI..."
 
-      run_install_job "Install OmniRoute with Bun" \
-        "$bun_executable" add --global omniroute@latest
+      run_install_job "Install 9Router with Bun" \
+        "$bun_executable" add --global 9router@latest
       add_install_path "$BUN_INSTALL/bin" "$HOME/.local/bin"
     fi
 
@@ -1664,22 +1664,6 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
     fi
   else
     loginfo "Bun indisponível; pulando ferramentas globais do Bun."
-  fi
-fi
-
-# OmniRoute's own command creates its tray-mode login entry for graphical
-# sessions. Keep this optional so CLI/configuration failures do not block setup.
-if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]] &&
-  command -v omniroute >/dev/null 2>&1; then
-  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
-    if run_install_job "Enable OmniRoute tray autostart" \
-      omniroute autostart enable; then
-      logsuccess "OmniRoute iniciará na bandeja ao entrar na sessão gráfica."
-    else
-      loginfo "Não foi possível configurar o tray do OmniRoute; continuando."
-    fi
-  else
-    loginfo "Sem sessão gráfica; pulando a inicialização do OmniRoute na bandeja."
   fi
 fi
 
