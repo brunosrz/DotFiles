@@ -151,8 +151,9 @@ running() {
   local pid
   pid="$(cat "$PID")"
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-  kill -0 "$pid" 2>/dev/null || return 1
-  [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "llama-server" ]
+  # Android may expose a truncated or wrapper-specific /proc comm name while
+  # llama-server is loading.  The PID liveness check is authoritative here.
+  kill -0 "$pid" 2>/dev/null
 }
 
 healthy() {
