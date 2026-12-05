@@ -1076,6 +1076,13 @@ configure_arch_selected_desktop() {
   local greeter_command session_config
   [[ "$OP_SYSTEM" == arch && "$ARCH_DESKTOP_CHOICE" != keep ]] || return 0
 
+  # Preserve the classic Dolphin layout with its visible menu bar. Panel
+  # visibility remains user-controlled through View > Panels.
+  if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --file "$HOME/.config/dolphinrc" \
+      --group MainWindow --key MenuBar Enabled
+  fi
+
   backup_and_link "$REPO_DIR/desktop/$ARCH_DESKTOP_CHOICE/noctalia-config.toml" \
     "$HOME/.config/noctalia/config.toml"
   backup_and_link "$REPO_DIR/desktop/noctalia/preferences.toml" \
