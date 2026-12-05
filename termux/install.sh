@@ -10,8 +10,20 @@ CONFIG_DIR="$AI_HOME/config"
 MODEL_REPO="${MODEL_REPO:-Qwen/Qwen2.5-1.5B-Instruct-GGUF}"
 MODEL_FILE="${MODEL_FILE:-qwen2.5-1.5b-instruct-q4_k_m.gguf}"
 MODEL_URL="${MODEL_URL:-https://huggingface.co/$MODEL_REPO/resolve/main/$MODEL_FILE}"
+INSTALL_TURBOQUANT="${INSTALL_TURBOQUANT:-0}"
 
 TERMUX_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+for arg in "$@"; do
+  case "$arg" in
+    --turboquant) INSTALL_TURBOQUANT=1 ;;
+    --help)
+      printf 'Uso: ./install.sh [--turboquant]\n'
+      exit 0
+      ;;
+    *) printf 'Opção desconhecida: %s\n' "$arg" >&2; exit 2 ;;
+  esac
+done
 
 info() { printf '\n==> %s\n' "$1"; }
 
@@ -294,6 +306,11 @@ ip-tailnet     mostrar IP Tailscale
 HELP
 EOF
 chmod 700 "$PREFIX/bin/ai-help"
+
+if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then
+  info "Compilando TurboQuant para Android ARM64"
+  "$PREFIX/bin/ai-turbo-build"
+fi
 
 printf '\nInstalação concluída. Execute: ai start\n'
 printf 'API local: http://127.0.0.1:8080/v1\n'
