@@ -251,6 +251,7 @@ stop() {
     rm -f "$AI_HOME/run/turbo.pid"
   fi
   command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
+  tmux kill-session -t ai 2>/dev/null || true
   echo "Servidores normal e TurboQuant parados."
 }
 
