@@ -98,6 +98,16 @@ fi
 
 mkdir -p "$MODEL_DIR" "$CONFIG_DIR" "$AI_HOME/logs" "$AI_HOME/run" "$HOME/.termux"
 chmod 700 "$CONFIG_DIR" "$AI_HOME"
+cat > "$CONFIG_DIR/hardware.conf" <<EOF
+CPU_ARCH="$(uname -m)"
+CPU_CORES="$(nproc 2>/dev/null || printf 1)"
+RAM_TOTAL_KIB="$(awk '/MemTotal:/ {print $2}' /proc/meminfo)"
+RAM_AVAILABLE_KIB="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
+GPU_HARDWARE="$(getprop ro.hardware 2>/dev/null || printf unknown)"
+GPU_RENDERER="$(getprop ro.hardware.egl 2>/dev/null || printf unknown)"
+COLLECTED_AT="$(date -Iseconds)"
+EOF
+chmod 600 "$CONFIG_DIR/hardware.conf"
 
 if ! command -v llama-server >/dev/null 2>&1; then
   printf 'llama-server não foi encontrado após instalar llama-cpp.\n' >&2
@@ -296,7 +306,7 @@ ai-logs        acompanhar log
 ai-restart     reiniciar servidor
 ai-turbo       iniciar TurboQuant experimental na porta 8081
 ai-turbo-build compilar fork TurboQuant para Android ARM64
-ai-config     alterar RAM, contexto, threads, lote, porta e modelo
+ai-config     presets min/normal/extra, RAM, contexto, CPU, porta e modelo
 ai-tmux        abrir painel tmux de IA (use --no-turbo para omitir TurboQuant)
 ai-monitor     monitorar CPU/RAM/temperatura
 tm             sessão tmux principal
@@ -314,7 +324,7 @@ set -Eeuo pipefail
 config="${AI_HOME:-$HOME/ai}/config/server.conf"
 [[ -f "$config" ]] || { echo "Configuração não encontrada: $config" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: ai-config [opções]' '  --ram 2g|4g|6g       aplicar perfil de memória' '  --context N           definir contexto' '  --threads N           definir threads' '  --batch N             definir lote' '  --host HOST           definir endereço de escuta' '  --port N              definir porta' '  --model PATH          definir modelo GGUF' '  --gpu-layers N        definir camadas GPU' '  --show                mostrar configuração sem a API key'
+  printf '%s\n' 'Uso: ai-config [opções]' '  --preset min|normal|extra aplicar preset' '  --ram 2g|4g|6g       aplicar perfil de memória' '  --context N           definir contexto' '  --threads N           definir threads' '  --batch N             definir lote' '  --host HOST           definir endereço de escuta' '  --port N              definir porta' '  --model PATH          definir modelo GGUF' '  --gpu-layers N        definir camadas GPU' '  --hardware            mostrar hardware detectado' '  --show                mostrar configuração sem a API key'
 }
 set_value() {
   local key=$1 value=$2
@@ -326,7 +336,8 @@ set_value() {
 }
 while (($#)); do
   case "$1" in
-    --ram) case "${2:-}" in 2g) set_value CONTEXT 2048; set_value BATCH 16 ;; 4g) set_value CONTEXT 8192; set_value BATCH 32 ;; 6g) set_value CONTEXT 16384; set_value BATCH 64 ;; *) echo 'Use perfil 2g, 4g ou 6g.' >&2; exit 2 ;; esac; shift 2 ;;
+    --preset) case "${2:-}" in min) set_value CONTEXT 2048; set_value BATCH 16; set_value THREADS 2 ;; normal) set_value CONTEXT 8192; set_value BATCH 32; set_value THREADS 4 ;; extra) set_value CONTEXT 16384; set_value BATCH 64; set_value THREADS 6 ;; *) echo 'Use preset min, normal ou extra.' >&2; exit 2 ;; esac; shift 2 ;;
+    --ram) case "${2:-}" in 2g) set_value CONTEXT 2048; set_value BATCH 16; set_value THREADS 2 ;; 4g) set_value CONTEXT 8192; set_value BATCH 32; set_value THREADS 4 ;; 6g) set_value CONTEXT 16384; set_value BATCH 64; set_value THREADS 6 ;; *) echo 'Use perfil 2g, 4g ou 6g.' >&2; exit 2 ;; esac; shift 2 ;;
     --context|--ctx-size) set_value CONTEXT "$2"; shift 2 ;;
     --threads) set_value THREADS "$2"; shift 2 ;;
     --batch|--batch-size) set_value BATCH "$2"; shift 2 ;;
@@ -334,6 +345,7 @@ while (($#)); do
     --port) set_value PORT "$2"; shift 2 ;;
     --model) set_value MODEL "$2"; shift 2 ;;
     --gpu-layers) set_value GPU_LAYERS "$2"; shift 2 ;;
+    --hardware) cat "${config%/*}/hardware.conf"; shift ;;
     --show) sed -E 's/^API_KEY=.*/API_KEY="(oculta)"/' "$config"; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
