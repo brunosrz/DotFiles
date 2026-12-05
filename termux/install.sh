@@ -486,5 +486,12 @@ if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then
   "$PREFIX/bin/ai-turbo-build"
 fi
 
+# Baixa o catálogo de modelos pequenos somente quando ainda não estiver
+# presente. Falhas individuais não impedem o restante da instalação.
+if command -v zsh >/dev/null 2>&1 && [ -r "$HOME/.termux/aliases" ]; then
+  zsh -lic 'ai-models-install' ||
+    printf 'Aviso: não foi possível baixar todos os modelos opcionais. Execute ai-models-install depois.\n' >&2
+fi
+
 printf '\nInstalação concluída. Execute: ai start\n'
 printf 'API local: http://127.0.0.1:8080/v1\n'
