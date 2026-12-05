@@ -1082,6 +1082,15 @@ configure_arch_selected_desktop() {
     "$HOME/.config/noctalia/preferences.toml"
   backup_and_link "$REPO_DIR/desktop/noctalia/noctalia.service" \
     "$HOME/.config/systemd/user/noctalia.service"
+  # Versiona também as paletas usadas pelo shell Noctalia. Sem estes links,
+  # a configuração principal pode carregar mas as cores/paleta ficam ausentes.
+  if [[ -d "$REPO_DIR/desktop/noctalia/palettes" ]]; then
+    local noctalia_palette
+    while IFS= read -r -d '' noctalia_palette; do
+      backup_and_link "$noctalia_palette" \
+        "$HOME/.config/noctalia/palettes/${noctalia_palette##*/}"
+    done < <(find "$REPO_DIR/desktop/noctalia/palettes" -maxdepth 1 -type f -print0)
+  fi
   backup_and_link "$REPO_DIR/desktop/electron/chatgpt-flags.conf" \
     "$HOME/.config/chatgpt-flags.conf"
   run_install_job "Reload user systemd units" systemctl --user daemon-reload
