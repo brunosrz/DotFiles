@@ -36,6 +36,12 @@ repos:
 
   - repo: local
     hooks:
+      - id: shell-syntax
+        name: Bash syntax validation
+        entry: scripts/check-shell-syntax
+        language: system
+        files: '(^|/)([^/]+\.sh|install\.sh|scripts/.*|desktop/bin/.*|bin/.*)$'
+        types: [text]
       - id: shellcheck
         name: ShellCheck (system binary)
         entry: shellcheck

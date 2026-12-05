@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+status=0
+for file in "$@"; do
+  [[ -f "$file" ]] || continue
+  case "$file" in
+    *.sh|scripts/*|desktop/bin/*|bin/*)
+      if ! bash -n "$file"; then
+        printf 'Bash syntax error: %s\n' "$file" >&2
+        status=1
+      fi
+      ;;
+  esac
+done
+exit "$status"
