@@ -703,7 +703,7 @@ preflight_has_command() {
       ;;
     GitDesktop)
       command -v gitdesktop >/dev/null 2>&1 ||
-        [[ -x "$HOME/.local/opt/gitdesktop/GitDesktop.AppImage" ]]
+        flatpak_app_is_installed io.github.shiftey.Desktop
       return
       ;;
     qt6ct)
@@ -740,6 +740,7 @@ flatpak_apps=(
   io.github.flattool.Warehouse
   com.github.tchx84.Flatseal
   md.obsidian.Obsidian
+  io.github.shiftey.Desktop
 )
 priority_flatpak_apps=()
 priority_aur_packages=()
@@ -2064,9 +2065,8 @@ if [[ "$(install_package_manager "$OP_SYSTEM")" == dnf ]] &&
   ' dotfiles-gitdesktop-rpm
 fi
 
-# GitDesktop publishes an AppImage for Arch and NixOS. NixOS uses appimage-run
-# from the user profile; Arch uses its native FUSE runtime.
-if [[ "$OP_SYSTEM" == arch || "$OP_SYSTEM" == nixos ]] &&
+# GitDesktop is installed from Flathub (io.github.shiftey.Desktop).
+if false && [[ "$OP_SYSTEM" == arch || "$OP_SYSTEM" == nixos ]] &&
   [[ "$(uname -m)" == x86_64 ]] &&
   ! command -v gitdesktop >/dev/null 2>&1; then
   gitdesktop_appimage="$HOME/.local/opt/gitdesktop/GitDesktop.AppImage"
