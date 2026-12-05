@@ -1082,6 +1082,20 @@ configure_arch_selected_desktop() {
     kwriteconfig6 --file "$HOME/.config/dolphinrc" \
       --group MainWindow --key MenuBar Enabled
   fi
+  # Dolphin persists panel visibility in the session state. Remove only that
+  # stale session snapshot so the default layout returns (Places only), while
+  # preserving the user's actual Dolphin configuration via the normal backup.
+  if command -v dolphin >/dev/null 2>&1; then
+    dolphin --quit >/dev/null 2>&1 || true
+  fi
+  local dolphin_session="$HOME/.config/session/dolphin_dolphin_dolphin"
+  if [[ -e "$dolphin_session" || -L "$dolphin_session" ]]; then
+    local dolphin_session_backup="$BACKUP_DIR/config/session/dolphin_dolphin_dolphin"
+    mkdir -p "$(dirname "$dolphin_session_backup")"
+    cp -a "$dolphin_session" "$dolphin_session_backup"
+    rm -f "$dolphin_session"
+    loginfo "Estado de painéis do Dolphin redefinido; backup em $dolphin_session_backup"
+  fi
 
   backup_and_link "$REPO_DIR/desktop/$ARCH_DESKTOP_CHOICE/noctalia-config.toml" \
     "$HOME/.config/noctalia/config.toml"
