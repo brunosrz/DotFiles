@@ -78,9 +78,12 @@ ai-laya() {
     print 'Laya Server não está instalado. Execute: ai-laya-install' >&2
     return 1
   fi
+  local config="$HOME/ai/config/laya.conf"
+  [[ -r "$config" ]] && source "$config"
   LAYA_DEVICE="${LAYA_DEVICE:-cpu}" \
   LAYA_MODELS="${LAYA_MODELS:-multilingual}" \
   LAYA_PRELOAD="${LAYA_PRELOAD:-1}" \
+  LAYA_API_KEY="${LAYA_API_KEY:-}" \
   laya-serve --host "${LAYA_HOST:-127.0.0.1}" --port "${LAYA_PORT:-8123}"
 }
 

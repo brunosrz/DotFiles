@@ -99,6 +99,20 @@ fi
 
 mkdir -p "$MODEL_DIR" "$CONFIG_DIR" "$AI_HOME/logs" "$AI_HOME/run" "$HOME/.termux"
 chmod 700 "$CONFIG_DIR" "$AI_HOME"
+if [ ! -f "$CONFIG_DIR/laya.conf" ]; then
+  umask 077
+  laya_api_key="laya_$(openssl rand -hex 24)"
+  cat > "$CONFIG_DIR/laya.conf" <<EOF
+LAYA_HOST="0.0.0.0"
+LAYA_PORT="8123"
+LAYA_DEVICE="cpu"
+LAYA_MODELS="multilingual"
+LAYA_PRELOAD="1"
+LAYA_API_KEY="$laya_api_key"
+EOF
+  umask 022
+fi
+chmod 600 "$CONFIG_DIR/laya.conf"
 cat > "$CONFIG_DIR/hardware.conf" <<EOF
 CPU_ARCH="$(uname -m)"
 CPU_CORES="$(nproc 2>/dev/null || printf 1)"

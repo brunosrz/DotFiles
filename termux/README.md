@@ -42,11 +42,26 @@ ai config      # mostra a configuração
 ai turbo       # inicia TurboQuant experimental na porta 8081
 ai-turbo-build # compila o fork TurboQuant para Android ARM64
 ai-tmux       # abre os painéis da IA (llama.cpp, logs e monitor)
+ai-laya       # inicia o Laya Server para decisões System One
 ai-tmux --no-turbo # abre sem o painel/servidor TurboQuant
 ai-monitor    # monitor contínuo de CPU, RAM, swap e temperatura
 ai-config --help # presets de RAM, contexto, threads e lote
 ai-help       # lista todos os aliases
 ```
+
+### Laya no Vectora
+
+O Laya é um provider de decisões tipadas, não um provider de chat. Depois de
+instalar e iniciar `ai-laya`, configure no Vectora o endpoint:
+
+```text
+http://100.115.214.83:8123/v1/systemone
+```
+
+Use como chave a variável `LAYA_API_KEY` de `~/ai/config/laya.conf`. O modelo
+do provider deve ser `laya-mlx` ou `multilingual`, conforme o campo solicitado
+pelo Vectora. A porta 8123 é exposta para o Tailscale; mantenha o firewall
+restrito ao Tailscale, pois o servidor não deve ficar aberto na rede local.
 
 Para aplicar perfis de memória sem editar arquivos manualmente:
 
