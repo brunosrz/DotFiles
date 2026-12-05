@@ -127,6 +127,27 @@ info "Instalando Zsh e aliases"
 install_file "$TERMUX_DIR/zsh/.zshrc" "$HOME/.zshrc"
 install_file "$TERMUX_DIR/zsh/aliases" "$HOME/.termux/aliases"
 install_file "$TERMUX_DIR/.tmux.conf" "$HOME/.tmux.conf"
+
+# Configuração persistente do host SSH do Termux. A senha continua habilitada
+# para permitir a instalação inicial da chave; depois o cliente pode desativá-la.
+mkdir -p "$PREFIX/etc/ssh" "$HOME/.ssh"
+chmod 700 "$HOME/.ssh"
+if [ -f "$PREFIX/etc/ssh/sshd_config" ] && ! grep -q '^# Managed by DotFiles' "$PREFIX/etc/ssh/sshd_config"; then
+  mkdir -p "$HOME/.termux-backups"
+  cp -a "$PREFIX/etc/ssh/sshd_config" "$HOME/.termux-backups/sshd_config.$(date +%Y%m%d-%H%M%S)"
+fi
+cat > "$PREFIX/etc/ssh/sshd_config" <<'EOF'
+# Managed by DotFiles
+Port 8022
+ListenAddress 0.0.0.0
+PubkeyAuthentication yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+Subsystem sftp /data/data/com.termux/files/usr/libexec/sftp-server
+EOF
+touch "$HOME/.ssh/authorized_keys"
+chmod 600 "$HOME/.ssh/authorized_keys"
 if ! command -v infocmp >/dev/null 2>&1; then
   printf 'Aviso: infocmp não foi encontrado; instale ncurses-utils se o tmux remoto reclamar de terminfo.\n' >&2
 fi

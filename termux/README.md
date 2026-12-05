@@ -142,9 +142,25 @@ que ele volte automaticamente após reiniciar o Termux. Depois da instalação,
 abra uma nova sessão do Termux uma vez. Se necessário, inicie manualmente com
 `ssh-start`.
 
-### Acesso sem senha
+### Acesso sem senha no padrão de VPS
 
-No Arch Linux, gere uma chave (caso ainda não exista) e copie-a para o Termux:
+#### Rodar no celular (Termux)
+
+Depois de executar o instalador, abra uma nova sessão do Termux e rode:
+
+```sh
+ssh-status
+ssh-start
+mkdir -p ~/.ssh
+chmod 700 ~/.ssh
+touch ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+#### Rodar no PC (Arch Linux)
+
+Gere uma chave do PC, caso ainda não exista, e copie a chave pública para o
+host Termux. A senha é solicitada apenas nesta etapa inicial:
 
 ```sh
 ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
@@ -161,6 +177,8 @@ Host celular-ai
     IdentityFile ~/.ssh/id_ed25519
     IdentitiesOnly yes
     RequestTTY force
+    PreferredAuthentications publickey
+    PasswordAuthentication no
 ```
 
 A conexão passa a ser:
