@@ -1685,10 +1685,14 @@ if [[ "${OM_INSTALL_SKIP_TOOLCHAINS:-0}" != "1" ]]; then
     # 9Router's published CLI currently imports Next.js from its custom
     # server, but some releases omit it from dependencies. Keep the runtime
     # dependency in Bun's global module path so `9router` starts reliably.
+    next_runtime_version=""
+    if [[ -f "$BUN_INSTALL/install/global/node_modules/next/package.json" ]]; then
+      next_runtime_version=$(node -p "require('$BUN_INSTALL/install/global/node_modules/next/package.json').version" 2>/dev/null || true)
+    fi
     if [[ -x "$BUN_INSTALL/bin/9router" ]] &&
-      [[ ! -d "$BUN_INSTALL/install/global/node_modules/next" ]]; then
+      [[ "$next_runtime_version" != 16.4.6 ]]; then
       run_install_job "Repair 9Router Next.js runtime" \
-        "$bun_executable" add --global next@latest react@19 react-dom@19
+        "$bun_executable" add --global next@16.4.6 react@19.2.4 react-dom@19.2.4
     fi
 
     if [[ ! -x "$BUN_INSTALL/bin/wrangler" ]]; then
