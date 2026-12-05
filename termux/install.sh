@@ -296,6 +296,7 @@ ai-logs        acompanhar log
 ai-restart     reiniciar servidor
 ai-turbo       iniciar TurboQuant experimental na porta 8081
 ai-turbo-build compilar fork TurboQuant para Android ARM64
+ai-config     alterar RAM, contexto, threads, lote, porta e modelo
 ai-tmux        abrir painel tmux de IA (use --no-turbo para omitir TurboQuant)
 ai-monitor     monitorar CPU/RAM/temperatura
 tm             sessão tmux principal
@@ -306,6 +307,42 @@ ip-tailnet     mostrar IP Tailscale
 HELP
 EOF
 chmod 700 "$PREFIX/bin/ai-help"
+
+cat > "$PREFIX/bin/ai-config" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+config="${AI_HOME:-$HOME/ai}/config/server.conf"
+[[ -f "$config" ]] || { echo "Configuração não encontrada: $config" >&2; exit 1; }
+usage() {
+  printf '%s\n' 'Uso: ai-config [opções]' '  --ram 2g|4g|6g       aplicar perfil de memória' '  --context N           definir contexto' '  --threads N           definir threads' '  --batch N             definir lote' '  --host HOST           definir endereço de escuta' '  --port N              definir porta' '  --model PATH          definir modelo GGUF' '  --gpu-layers N        definir camadas GPU' '  --show                mostrar configuração sem a API key'
+}
+set_value() {
+  local key=$1 value=$2
+  if grep -q "^${key}=" "$config"; then
+    sed -i "s|^${key}=.*|${key}=\"${value//\/\\/}\"|" "$config"
+  else
+    printf '%s="%s"\n' "$key" "$value" >> "$config"
+  fi
+}
+while (($#)); do
+  case "$1" in
+    --ram) case "${2:-}" in 2g) set_value CONTEXT 2048; set_value BATCH 16 ;; 4g) set_value CONTEXT 8192; set_value BATCH 32 ;; 6g) set_value CONTEXT 16384; set_value BATCH 64 ;; *) echo 'Use perfil 2g, 4g ou 6g.' >&2; exit 2 ;; esac; shift 2 ;;
+    --context|--ctx-size) set_value CONTEXT "$2"; shift 2 ;;
+    --threads) set_value THREADS "$2"; shift 2 ;;
+    --batch|--batch-size) set_value BATCH "$2"; shift 2 ;;
+    --host) set_value HOST "$2"; shift 2 ;;
+    --port) set_value PORT "$2"; shift 2 ;;
+    --model) set_value MODEL "$2"; shift 2 ;;
+    --gpu-layers) set_value GPU_LAYERS "$2"; shift 2 ;;
+    --show) sed -E 's/^API_KEY=.*/API_KEY="(oculta)"/' "$config"; shift ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+chmod 600 "$config"
+echo 'Configuração atualizada. Use ai restart para aplicar.'
+EOF
+chmod 700 "$PREFIX/bin/ai-config"
 
 if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then
   info "Compilando TurboQuant para Android ARM64"
