@@ -17,12 +17,16 @@ ai-tmux() {
     tmux attach-session -t ai
     return
   fi
-  tmux new-session -d -s ai -n server 'ai start; exec zsh'
-  tmux split-window -h -t ai:0 'tail -f ~/ai/logs/server.log'
-  tmux split-window -v -t ai:0.0 'ai-monitor'
   if (( ! no_turbo )) && [[ -x "$HOME/ai/bin/llama-server-turbo" ]]; then
-    tmux split-window -v -t ai:0.1 'ai turbo; tail -f ~/ai/logs/turbo.log'
+    tmux new-session -d -s ai -n server 'ai turbo; ai start; exec zsh'
+  else
+    tmux new-session -d -s ai -n server 'ai start; exec zsh'
   fi
+  tmux split-window -h -t ai:0 'tail -n 20 -F ~/ai/logs/server.log'
+  if (( ! no_turbo )) && [[ -x "$HOME/ai/bin/llama-server-turbo" ]]; then
+    tmux split-window -v -t ai:0.1 'tail -n 20 -F ~/ai/logs/turbo.log'
+  fi
+  tmux split-window -v -t ai:0.0 'ai-monitor'
   tmux select-pane -t ai:0.0
   tmux attach-session -t ai
 }
