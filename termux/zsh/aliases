@@ -8,7 +8,7 @@ alias ai-logs='ai logs'
 alias ai-restart='ai restart'
 alias ai-turbo='ai turbo'
 alias ai-turbo-build='command ai-turbo-build'
-alias ai-help='printf "%s\n" "ai-start  iniciar servidor" "ai-stop   parar servidor" "ai-status estado do servidor" "ai-logs   acompanhar log" "ai-restart reiniciar servidor" "ai-turbo  iniciar TurboQuant experimental na porta 8081" "ai-turbo-build compilar fork TurboQuant para ARM64" "ai-models  listar modelos GGUF" "ai-tmux   selecionar modelo e abrir painéis de IA (--no-turbo omite TurboQuant)" "ai-monitor monitorar CPU/RAM" "tm  sessão tmux principal" "tm-new    nova sessão tmux" "tm-list   listar sessões" "ip-local  IPs locais" "ip-tailnet IP Tailscale"'
+alias ai-help='printf "%s\n" "ai-start  iniciar servidor" "ai-stop   parar servidor" "ai-status estado do servidor" "ai-logs   acompanhar log" "ai-restart reiniciar servidor" "ai-turbo  iniciar TurboQuant experimental na porta 8081" "ai-turbo-build compilar fork TurboQuant para ARM64" "ai-laya   iniciar Laya Server experimental na porta 8123" "ai-laya-install instalar Laya Server CPU/ONNX" "ai-models  listar modelos GGUF" "ai-tmux   selecionar modelo e abrir painéis de IA (--no-turbo omite TurboQuant)" "ai-monitor monitorar CPU/RAM" "tm  sessão tmux principal" "tm-new    nova sessão tmux" "tm-list   listar sessões" "ip-local  IPs locais" "ip-tailnet IP Tailscale"'
 alias ai-monitor='while true; do clear; printf "=== llama-server ===\n"; ps -A -o PID,RSS,CPU,ARGS 2>/dev/null | grep "[l]lama-server" || true; printf "\n=== memória ===\n"; free -h 2>/dev/null || cat /proc/meminfo | head -5; printf "\n=== temperatura ===\n"; for f in /sys/class/thermal/thermal_zone*/temp; do [ -r "$f" ] && awk "{printf \"%.1f°C\\n\", \\$1/1000}" "$f"; done; sleep 2; done'
 ai-models() {
   local -a models
@@ -73,6 +73,17 @@ ai-select-model() {
   print "Modelo selecionado: ${selected##*/}"
 }
 
+ai-laya() {
+  if ! command -v laya-serve >/dev/null 2>&1; then
+    print 'Laya Server não está instalado. Execute: ai-laya-install' >&2
+    return 1
+  fi
+  LAYA_DEVICE="${LAYA_DEVICE:-cpu}" \
+  LAYA_MODELS="${LAYA_MODELS:-multilingual}" \
+  LAYA_PRELOAD="${LAYA_PRELOAD:-1}" \
+  laya-serve --host "${LAYA_HOST:-0.0.0.0}" --port "${LAYA_PORT:-8123}"
+}
+
 ai-tmux() {
   local no_turbo=0
   [[ "${1:-}" == --no-turbo ]] && no_turbo=1
@@ -89,6 +100,9 @@ ai-tmux() {
   tmux split-window -h -t ai:0 'tail -n 20 -F ~/ai/logs/server.log'
   if (( ! no_turbo )) && [[ -x "$HOME/ai/bin/llama-server-turbo" ]]; then
     tmux split-window -v -t ai:0.1 'tail -n 20 -F ~/ai/logs/turbo.log'
+  fi
+  if command -v laya-serve >/dev/null 2>&1; then
+    tmux split-window -v -t ai:0.1 'zsh -lic ai-laya'
   fi
   tmux split-window -v -t ai:0.0 'ai-monitor'
   tmux select-pane -t ai:0.0

@@ -89,7 +89,7 @@ pkg update -y
 pkg upgrade -y
 
 info "Instalando dependências"
-pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp ncurses ncurses-utils termux-services
+pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh python llama-cpp ncurses ncurses-utils termux-services
 hash -r
 git config --global http.version HTTP/1.1
 if ! command -v openssl >/dev/null 2>&1; then
@@ -127,6 +127,16 @@ info "Instalando Zsh e aliases"
 install_file "$TERMUX_DIR/zsh/.zshrc" "$HOME/.zshrc"
 install_file "$TERMUX_DIR/zsh/aliases" "$HOME/.termux/aliases"
 install_file "$TERMUX_DIR/.tmux.conf" "$HOME/.tmux.conf"
+
+# Laya é um servidor experimental de decisões System One. A instalação é
+# best-effort: o backend oficial pode não ter wheels ARM64 no Termux; nesse
+# caso, llama.cpp continua funcionando normalmente e ai-tmux apenas omite o
+# painel do Laya.
+if command -v python >/dev/null 2>&1 && ! command -v laya-serve >/dev/null 2>&1; then
+  printf '==> Tentando instalar Laya Server (CPU/ONNX experimental)\n'
+  python -m pip install --user --upgrade 'laya[serve,onnx]' 2>&1 ||
+    printf 'Aviso: Laya não pôde ser instalado neste Termux; use ai-laya-install para tentar novamente.\n' >&2
+fi
 
 # Configuração persistente do host SSH do Termux. A senha continua habilitada
 # para permitir a instalação inicial da chave; depois o cliente pode desativá-la.
@@ -258,6 +268,7 @@ stop() {
     done
   fi
   rm -f "$PID"
+  pkill -TERM -f '[l]aya-serve' 2>/dev/null || true
   if [ -s "$AI_HOME/run/turbo.pid" ]; then
     turbo_pid="$(cat "$AI_HOME/run/turbo.pid")"
     if [[ "$turbo_pid" =~ ^[0-9]+$ ]]; then
@@ -326,6 +337,14 @@ echo "Binário TurboQuant instalado em $root/bin/llama-server-turbo"
 EOF
 chmod 700 "$PREFIX/bin/ai-turbo-build"
 
+cat > "$PREFIX/bin/ai-laya-install" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+python -m pip install --user --upgrade 'laya[serve,onnx]'
+echo 'Laya Server instalado. Use ai-laya para iniciar na porta 8123.'
+EOF
+chmod 700 "$PREFIX/bin/ai-laya-install"
+
 cat > "$PREFIX/bin/ai-help" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 cat <<'HELP'
@@ -336,6 +355,8 @@ ai-logs        acompanhar log
 ai-restart     reiniciar servidor
 ai-turbo       iniciar TurboQuant experimental na porta 8081
 ai-turbo-build compilar fork TurboQuant para Android ARM64
+ai-laya       iniciar Laya Server experimental na porta 8123
+ai-laya-install instalar/reparar Laya Server (CPU/ONNX)
 ai-config     presets min/normal/extra, RAM, contexto, CPU, porta e modelo
 ai-tmux        abrir painel tmux de IA (use --no-turbo para omitir TurboQuant)
 ai-monitor     monitorar CPU/RAM/temperatura
