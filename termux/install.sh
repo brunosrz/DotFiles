@@ -243,8 +243,15 @@ stop() {
     done
   fi
   rm -f "$PID"
+  if [ -s "$AI_HOME/run/turbo.pid" ]; then
+    turbo_pid="$(cat "$AI_HOME/run/turbo.pid")"
+    if [[ "$turbo_pid" =~ ^[0-9]+$ ]]; then
+      kill "$turbo_pid" 2>/dev/null || true
+    fi
+    rm -f "$AI_HOME/run/turbo.pid"
+  fi
   command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
-  echo "Servidor parado."
+  echo "Servidores normal e TurboQuant parados."
 }
 
 turbo() {
