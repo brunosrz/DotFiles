@@ -137,6 +137,43 @@ ssh -p 8022 u0_a424@100.115.214.83 \
 O usuário SSH é o usuário do Termux. Defina a senha no celular com `passwd`.
 O acesso usa a porta 8022, não a porta 22 padrão de servidores Linux.
 
+O instalador inclui `termux-services` e tenta habilitar o serviço `sshd`, para
+que ele volte automaticamente após reiniciar o Termux. Depois da instalação,
+abra uma nova sessão do Termux uma vez. Se necessário, inicie manualmente com
+`ssh-start`.
+
+### Acesso sem senha
+
+No Arch Linux, gere uma chave (caso ainda não exista) e copie-a para o Termux:
+
+```sh
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
+ssh-copy-id -p 8022 u0_a424@100.115.214.83
+```
+
+Depois, crie `~/.ssh/config` no Arch Linux:
+
+```sshconfig
+Host celular-ai
+    HostName 100.115.214.83
+    User u0_a424
+    Port 8022
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+    RequestTTY force
+```
+
+A conexão passa a ser:
+
+```sh
+ssh celular-ai
+ssh celular-ai 'tail -f ~/ai/logs/server.log'
+ssh celular-ai 'export TERM=xterm-256color; source ~/.zshrc; ai-tmux'
+```
+
+`ssh-copy-id` pede a senha apenas durante a configuração inicial. Depois disso,
+o acesso usa a chave e não solicita senha.
+
 ## Diagnóstico rápido
 
 ```sh

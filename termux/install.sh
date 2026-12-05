@@ -89,7 +89,7 @@ pkg update -y
 pkg upgrade -y
 
 info "Instalando dependências"
-pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp ncurses ncurses-utils
+pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp ncurses ncurses-utils termux-services
 hash -r
 git config --global http.version HTTP/1.1
 if ! command -v openssl >/dev/null 2>&1; then
@@ -418,6 +418,12 @@ else
 fi
 EOF
 chmod 700 "$PREFIX/bin/termux-ssh-status"
+
+# O serviço do termux-services religa o sshd após reinícios do Android/Termux.
+# A ativação pode exigir abrir uma nova sessão do Termux uma vez.
+if command -v sv-enable >/dev/null 2>&1; then
+  sv-enable sshd >/dev/null 2>&1 || true
+fi
 
 if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then
   info "Compilando TurboQuant para Android ARM64"
