@@ -224,6 +224,23 @@ stop() {
   echo "Servidor parado."
 }
 
+turbo() {
+  local binary="$AI_HOME/bin/llama-server-turbo"
+  [[ -x "$binary" ]] || {
+    echo "Binário TurboQuant não encontrado: $binary" >&2
+    echo "Execute ai-turbo-build primeiro." >&2
+    return 1
+  }
+  mkdir -p "$AI_HOME/logs" "$AI_HOME/run"
+  nohup "$binary" --model "$MODEL" --alias "$MODEL_ALIAS-turbo" \
+    --host "$HOST" --port "$((PORT + 1))" --ctx-size 2048 \
+    --threads "$THREADS" --threads-batch "$THREADS" --batch-size 32 \
+    --ctk turbo3 --ctv turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \
+    --jinja >>"$AI_HOME/logs/turbo.log" 2>&1 &
+  echo $! >"$AI_HOME/run/turbo.pid"
+  echo "TurboQuant iniciado em http://$HOST:$((PORT + 1))/v1"
+}
+
 case "${1:-status}" in
   start) start ;;
   stop) stop ;;
@@ -231,10 +248,31 @@ case "${1:-status}" in
   status) if running; then echo "ativo (PID $(cat "$PID")) — http://$HOST:$PORT"; else echo "parado — http://$HOST:$PORT"; fi ;;
   logs) touch "$LOG"; tail -f "$LOG" ;;
   config) sed -E 's/^API_KEY=.*/API_KEY="(oculta)"/' "$AI_HOME/config/server.conf" ;;
-  *) printf 'Uso: ai {start|stop|restart|status|logs|config}\n'; exit 2 ;;
+  turbo) turbo ;;
+  *) printf 'Uso: ai {start|stop|restart|status|logs|config|turbo}\n'; exit 2 ;;
 esac
 EOF
 chmod 700 "$PREFIX/bin/ai"
+
+cat > "$PREFIX/bin/ai-turbo-build" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+root="${AI_HOME:-$HOME/ai}"
+src="$root/src/lune-turboquant"
+mkdir -p "$root/src" "$root/bin"
+pkg install -y git clang cmake make
+if [[ ! -d "$src/.git" ]]; then
+  git clone https://github.com/CoderDayton/lune-turboquant.git "$src"
+else
+  git -C "$src" pull --ff-only
+fi
+cmake -S "$src" -B "$src/build" -DGGML_NATIVE=OFF -DGGML_CPU=ON -DGGML_OPENMP=OFF
+cmake --build "$src/build" --target llama-server -j2
+cp "$src/build/bin/llama-server" "$root/bin/llama-server-turbo"
+chmod 700 "$root/bin/llama-server-turbo"
+echo "Binário TurboQuant instalado em $root/bin/llama-server-turbo"
+EOF
+chmod 700 "$PREFIX/bin/ai-turbo-build"
 
 printf '\nInstalação concluída. Execute: ai start\n'
 printf 'API local: http://127.0.0.1:8080/v1\n'

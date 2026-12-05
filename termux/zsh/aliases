@@ -6,7 +6,9 @@ alias ai-stop='ai stop'
 alias ai-status='ai status'
 alias ai-logs='ai logs'
 alias ai-restart='ai restart'
-alias ai-help='printf "%s\n" "ai-start  iniciar servidor" "ai-stop   parar servidor" "ai-status estado do servidor" "ai-logs   acompanhar log" "ai-restart reiniciar servidor" "ai-tmux   abrir painel tmux de IA" "ai-monitor monitorar CPU/RAM" "tm  sessão tmux principal" "tm-new    nova sessão tmux" "tm-list   listar sessões" "ip-local  IPs locais" "ip-tailnet IP Tailscale"'
+alias ai-turbo='ai turbo'
+alias ai-turbo-build='command ai-turbo-build'
+alias ai-help='printf "%s\n" "ai-start  iniciar servidor" "ai-stop   parar servidor" "ai-status estado do servidor" "ai-logs   acompanhar log" "ai-restart reiniciar servidor" "ai-turbo  iniciar TurboQuant experimental na porta 8081" "ai-turbo-build compilar fork TurboQuant para ARM64" "ai-tmux   abrir painel tmux de IA" "ai-monitor monitorar CPU/RAM" "tm  sessão tmux principal" "tm-new    nova sessão tmux" "tm-list   listar sessões" "ip-local  IPs locais" "ip-tailnet IP Tailscale"'
 alias ai-monitor='while true; do clear; printf "=== llama-server ===\n"; ps -A -o PID,RSS,CPU,ARGS 2>/dev/null | grep "[l]lama-server" || true; printf "\n=== memória ===\n"; free -h 2>/dev/null || cat /proc/meminfo | head -5; printf "\n=== temperatura ===\n"; for f in /sys/class/thermal/thermal_zone*/temp; do [ -r "$f" ] && awk "{printf \"%.1f°C\\n\", \\$1/1000}" "$f"; done; sleep 2; done'
 ai-tmux() {
   if tmux has-session -t ai 2>/dev/null; then

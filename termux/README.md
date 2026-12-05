@@ -32,7 +32,18 @@ ai logs        # acompanha os logs
 ai stop        # encerra o servidor
 ai restart     # reinicia
 ai config      # mostra a configuração
+ai turbo       # inicia TurboQuant experimental na porta 8081
+ai-turbo-build # compila o fork TurboQuant para Android ARM64
 ```
+
+## TurboQuant e PolarQuant (experimental)
+
+O `llama.cpp` oficial do Termux continua sendo o servidor estável. O alias
+`ai-turbo-build` compila separadamente o fork `lune-turboquant`; depois, `ai
+turbo` inicia `llama-server-turbo` com `--ctk turbo3 --ctv turbo3`, sem alterar o
+servidor normal. O fork é experimental e pode exigir bastante armazenamento e
+memória durante a compilação. PolarQuant/TurboQuant ainda não fazem parte do
+`llama.cpp` oficial; mantenha o servidor padrão como fallback.
 
 Por padrão, a API escuta na porta `8080` em todas as interfaces. Para o
 notebook, use o IP Wi-Fi do celular ou o endereço Tailscale, por exemplo
