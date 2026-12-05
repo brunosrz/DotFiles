@@ -89,8 +89,9 @@ pkg update -y
 pkg upgrade -y
 
 info "Instalando dependências"
-pkg install -y bash coreutils curl git jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp
+pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh llama-cpp
 hash -r
+git config --global http.version HTTP/1.1
 if ! command -v openssl >/dev/null 2>&1; then
   printf 'openssl-tool foi instalado, mas o executável não está no PATH do Termux.\n' >&2
   exit 1
@@ -314,9 +315,25 @@ tm-new         criar sessão tmux
 tm-list        listar sessões tmux
 ip-local       mostrar IPs locais
 ip-tailnet     mostrar IP Tailscale
+dotfiles-update atualizar DotFiles com HTTP/1.1 e fetch raso
 HELP
 EOF
 chmod 700 "$PREFIX/bin/ai-help"
+
+cat > "$PREFIX/bin/dotfiles-update" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+repo="${DOTFILES_DIR:-$HOME/DotFiles}"
+if [[ ! -d "$repo/.git" ]]; then
+  command -v gh >/dev/null 2>&1 || { echo 'Instale o GitHub CLI: pkg install gh' >&2; exit 1; }
+  gh repo clone brunosrz/DotFiles "$repo" -- --depth=1
+  exit 0
+fi
+cd "$repo"
+git -c http.version=HTTP/1.1 fetch --depth=1 --prune origin master
+git pull --ff-only
+EOF
+chmod 700 "$PREFIX/bin/dotfiles-update"
 
 cat > "$PREFIX/bin/ai-config" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
