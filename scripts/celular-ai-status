@@ -8,7 +8,8 @@ ssh -T -p "$port" "$host" 'bash -s' <<'REMOTE'
 set -u
 check() {
   local name=$1 url=$2 code
-  code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 "$url" 2>/dev/null || printf 000)
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 "$url" 2>/dev/null || true)
+  [[ -n "$code" ]] || code=000
   if [[ "$code" == 2* ]]; then
     printf '  %-12s %-6s ONLINE\n' "$name" "$code"
   else
