@@ -305,7 +305,7 @@ turbo() {
   nohup "$binary" --model "$MODEL" --alias "$MODEL_ALIAS-turbo" \
     --host "$HOST" --port "$((PORT + 1))" --ctx-size "$CONTEXT" \
     --threads "$THREADS" --threads-batch "$THREADS" --batch-size 32 \
-    --ctk turbo3 --ctv turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \
+    --cache-type-k turbo3 --cache-type-v turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \
     --jinja >>"$AI_HOME/logs/turbo.log" 2>&1 &
   echo $! >"$AI_HOME/run/turbo.pid"
   local turbo_url="http://127.0.0.1:$((PORT + 1))/health"
