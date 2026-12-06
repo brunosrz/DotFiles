@@ -300,6 +300,8 @@ turbo() {
     return 1
   }
   mkdir -p "$AI_HOME/logs" "$AI_HOME/run"
+  turbo_libdir="$AI_HOME/src/lune-turboquant/build/bin"
+  LD_LIBRARY_PATH="$turbo_libdir:${PREFIX:-/data/data/com.termux/files/usr}/lib" \
   nohup "$binary" --model "$MODEL" --alias "$MODEL_ALIAS-turbo" \
     --host "$HOST" --port "$((PORT + 1))" --ctx-size "$CONTEXT" \
     --threads "$THREADS" --threads-batch "$THREADS" --batch-size 32 \

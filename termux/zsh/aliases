@@ -97,7 +97,8 @@ ai-laya() {
 ai-turbo-available() {
   local binary="$HOME/ai/bin/llama-server-turbo"
   [[ -x "$binary" ]] || return 1
-  "$binary" --version >/dev/null 2>&1
+  LD_LIBRARY_PATH="$HOME/ai/src/lune-turboquant/build/bin:${PREFIX:-/data/data/com.termux/files/usr}/lib" \
+    "$binary" --version >/dev/null 2>&1
 }
 
 ai-tmux() {
