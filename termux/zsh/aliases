@@ -94,6 +94,12 @@ ai-laya() {
   laya-serve --host "${LAYA_HOST:-127.0.0.1}" --port "${LAYA_PORT:-8123}"
 }
 
+ai-turbo-available() {
+  local binary="$HOME/ai/bin/llama-server-turbo"
+  [[ -x "$binary" ]] || return 1
+  "$binary" --version >/dev/null 2>&1
+}
+
 ai-tmux() {
   local no_turbo=0
   [[ "${1:-}" == --no-turbo ]] && no_turbo=1
@@ -102,13 +108,13 @@ ai-tmux() {
     return
   fi
   ai-select-model || return
-  if (( ! no_turbo )) && [[ -x "$HOME/ai/bin/llama-server-turbo" ]]; then
+  if (( ! no_turbo )) && ai-turbo-available; then
     tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai turbo; ai start; exec zsh -l'"
   else
     tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai start; exec zsh -l'"
   fi
   tmux split-window -h -t ai:0 'tail -n 20 -F ~/ai/logs/server.log'
-  if (( ! no_turbo )) && [[ -x "$HOME/ai/bin/llama-server-turbo" ]]; then
+  if (( ! no_turbo )) && ai-turbo-available; then
     tmux split-window -v -t ai:0.1 'tail -n 20 -F ~/ai/logs/turbo.log'
   fi
   if command -v laya-serve >/dev/null 2>&1; then
