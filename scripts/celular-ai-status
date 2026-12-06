@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+host="${CELULAR_AI_HOST:-u0_a424@100.115.214.83}"
+port="${CELULAR_AI_SSH_PORT:-8022}"
+
+ssh -T -p "$port" "$host" 'bash -s' <<'REMOTE'
+set -u
+check() {
+  local name=$1 url=$2 code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 "$url" 2>/dev/null || printf 000)
+  if [[ "$code" == 2* ]]; then
+    printf '  %-12s %-6s ONLINE\n' "$name" "$code"
+  else
+    printf '  %-12s %-6s OFFLINE\n' "$name" "$code"
+  fi
+}
+printf '\n=== Celular AI ===\n'
+printf '  host         %s\n' "$(hostname)"
+printf '  modelo       %s\n' "$(awk -F\" '/^MODEL=/ {print $2}' "$HOME/ai/config/server.conf" 2>/dev/null || printf desconhecido)"
+printf '\nServiços:\n'
+check llama.cpp http://127.0.0.1:8080/health
+check TurboQuant http://127.0.0.1:8081/health
+check Laya http://127.0.0.1:8123/health
+printf '\nProcessos:\n'
+pgrep -af 'llama|turbo|laya' || printf '  nenhum processo encontrado\n'
+printf '\nMemória:\n'
+free -h 2>/dev/null | head -3 || true
+printf '\n'
+REMOTE

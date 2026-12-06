@@ -306,7 +306,17 @@ turbo() {
     --ctk turbo3 --ctv turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \
     --jinja >>"$AI_HOME/logs/turbo.log" 2>&1 &
   echo $! >"$AI_HOME/run/turbo.pid"
-  echo "TurboQuant iniciado em http://$HOST:$((PORT + 1))/v1"
+  local turbo_url="http://127.0.0.1:$((PORT + 1))/health"
+  for _ in {1..20}; do
+    if curl -fsS "$turbo_url" >/dev/null 2>&1; then
+      echo "TurboQuant pronto em http://$HOST:$((PORT + 1))/v1"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "TurboQuant não abriu a porta $((PORT + 1)). Veja: $AI_HOME/logs/turbo.log" >&2
+  kill "$(cat "$AI_HOME/run/turbo.pid")" 2>/dev/null || true
+  return 1
 }
 
 case "${1:-status}" in
