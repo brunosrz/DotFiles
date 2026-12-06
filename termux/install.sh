@@ -146,7 +146,7 @@ install_file "$TERMUX_DIR/.tmux.conf" "$HOME/.tmux.conf"
 # Termux/Android ARM64. Não tentar resolver isso automaticamente: o pip entra
 # em backtracking por minutos e não altera o llama.cpp nem o TurboQuant.
 if ! command -v laya-serve >/dev/null 2>&1; then
-  printf 'Aviso: Laya Server ignorado no Termux; PyTorch ARM64 não está disponível.\n'
+  printf 'Laya Server: instalação opcional não ativada (PyTorch ARM64 não está disponível no Termux).\n'
 fi
 
 # Configuração persistente do host SSH do Termux. A senha continua habilitada
@@ -491,7 +491,7 @@ fi
 # presente. Falhas individuais não impedem o restante da instalação.
 if command -v zsh >/dev/null 2>&1 && [ -r "$HOME/.termux/aliases" ]; then
   zsh -lic 'ai-models-install' ||
-    printf 'Aviso: não foi possível baixar todos os modelos opcionais. Execute ai-models-install depois.\n' >&2
+    printf 'Alguns modelos opcionais não foram baixados; os modelos disponíveis continuam instalados. Execute ai-models-install depois.\n' >&2
 fi
 
 printf '\nInstalação concluída. Execute: ai start\n'
