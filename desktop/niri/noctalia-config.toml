@@ -6,6 +6,10 @@ clipboard_auto_paste = "auto"
 polkit_agent = true
 niri_overview_type_to_launch_enabled = true
 
+[audio]
+# Allow Noctalia's volume controls to raise PipeWire above 100%, up to 150%.
+enable_overdrive = true
+
 [lockscreen]
 lock_before_suspend = true
 

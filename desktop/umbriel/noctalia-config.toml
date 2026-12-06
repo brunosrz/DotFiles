@@ -7,6 +7,10 @@ polkit_agent = true
 umbriel_overview_type_to_launch_enabled = true
 umbriel_overview_close_on_launch_enabled = true
 
+[audio]
+# Allow Noctalia's volume controls to raise PipeWire above 100%, up to 150%.
+enable_overdrive = true
+
 [lockscreen]
 lock_before_suspend = true
 
