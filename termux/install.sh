@@ -487,7 +487,8 @@ EOF
 chmod 700 "$PREFIX/bin/termux-ssh-status"
 
 # O serviço do termux-services religa o sshd após reinícios do Android/Termux.
-# A ativação pode exigir abrir uma nova sessão do Termux uma vez.
+# O .zshrc também inicia o daemon ao reabrir o app, caso o Android o tenha
+# encerrado. A senha não é recriada nem armazenada em cache pelo instalador.
 if command -v sv-enable >/dev/null 2>&1; then
   sv-enable sshd >/dev/null 2>&1 || true
 fi
