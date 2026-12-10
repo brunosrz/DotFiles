@@ -114,6 +114,9 @@ ai-tmux() {
     tmux attach-session -t ai
     return
   fi
+  # The two engines share port 8080. Stop any previous engine before choosing
+  # the requested mode so a stale llama-server cannot mask TurboQuant.
+  ai stop >/dev/null 2>&1 || true
   ai-select-model || return
   if (( ! no_turbo )) && ai-turbo-available; then
     tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai turbo; exec zsh -l'"
