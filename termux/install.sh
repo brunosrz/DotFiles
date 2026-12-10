@@ -431,7 +431,7 @@ echo "RAM disponível: ${mem_before} kB"
 echo "Carga CPU (1 min): ${cpu_before}"
 for p in $(pm list packages -3 | cut -d: -f2); do
   case "$p" in
-    com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp|com.google.android.inputmethod.latin|moe.shizuku.privileged.api|com.wo.voice2) ;;
+    com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp|com.google.android.inputmethod.latin|moe.shizuku.privileged.api|com.wo.voice2|com.microsoft.launcher) ;;
     *)
       cmd appops set "$p" RUN_ANY_IN_BACKGROUND ignore 2>/dev/null || true
       cmd appops set "$p" RUN_IN_BACKGROUND ignore 2>/dev/null || true
@@ -439,6 +439,7 @@ for p in $(pm list packages -3 | cut -d: -f2); do
         echo "encerrando processo ativo: $p (PID $pids)"
         am force-stop "$p"
       fi
+      pm disable-user --user 0 "$p" >/dev/null 2>&1 || true
       ;;
   esac
 done
@@ -461,7 +462,7 @@ state="$HOME/.apps-stop.packages"
 [[ -s "$state" ]] || { echo 'Nenhuma lista do apps-stop encontrada.'; exit 0; }
 while IFS= read -r p; do
   [[ -n "$p" ]] || continue
-  rish -c "cmd appops set '$p' RUN_ANY_IN_BACKGROUND allow 2>/dev/null; cmd appops set '$p' RUN_IN_BACKGROUND allow 2>/dev/null"
+  rish -c "pm enable --user 0 '$p' >/dev/null 2>&1; cmd appops set '$p' RUN_ANY_IN_BACKGROUND allow 2>/dev/null; cmd appops set '$p' RUN_IN_BACKGROUND allow 2>/dev/null"
 done < "$state"
 rm -f "$state"
 echo 'Restrições removidas. Abra os aplicativos manualmente quando quiser usá-los.'
