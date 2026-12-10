@@ -7,8 +7,13 @@ port="${CELULAR_AI_SSH_PORT:-8022}"
 ssh -T -p "$port" "$host" 'bash -s' <<'REMOTE'
 set -u
 check() {
-  local name=$1 url=$2 code
-  code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 "$url" 2>/dev/null || true)
+  local name=$1 url=$2 code header=()
+  if [[ "$name" == Laya ]]; then
+    local key
+    key=$(sed -n 's/^LAYA_API_KEY="\(.*\)"/\1/p' "$HOME/ai/config/laya.conf" 2>/dev/null || true)
+    [[ -n "$key" ]] && header=(-H "Authorization: Bearer $key")
+  fi
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 "${header[@]}" "$url" 2>/dev/null || true)
   [[ -n "$code" ]] || code=000
   if [[ "$code" == 2* ]]; then
     printf '  %-12s %-6s ONLINE\n' "$name" "$code"
