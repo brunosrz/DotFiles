@@ -399,6 +399,31 @@ HELP
 EOF
 chmod 700 "$PREFIX/bin/ai-help"
 
+cat > "$PREFIX/bin/shizuku-install" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+apk="$HOME/storage/downloads/Shizuku.apk"
+mkdir -p "$(dirname "$apk")"
+url="$(curl -fsSL https://api.github.com/repos/RikkaApps/Shizuku/releases/latest | jq -r '.assets[] | select(.name|endswith(".apk")) | .browser_download_url' | head -n1)"
+[[ -n "$url" && "$url" != null ]] || { echo 'Não foi possível localizar o APK oficial do Shizuku.' >&2; exit 1; }
+curl -fL "$url" -o "$apk"
+echo "APK salvo em: $apk"
+termux-open "$apk" >/dev/null 2>&1 || true
+echo 'Depois abra Shizuku, ative Depuração sem fio e toque em Iniciar.'
+EOF
+chmod 700 "$PREFIX/bin/shizuku-install"
+
+cat > "$PREFIX/bin/apps-stop" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+if ! command -v rish >/dev/null 2>&1; then
+  echo 'Shizuku/rish não está disponível. Execute shizuku-install e configure o rish pelo menu Use adb shell do Shizuku.' >&2
+  exit 1
+fi
+rish -c 'for p in $(pm list packages -3 | cut -d: -f2); do case "$p" in com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp) echo "preservando $p" ;; *) echo "encerrando $p"; am force-stop "$p" ;; esac; done'
+EOF
+chmod 700 "$PREFIX/bin/apps-stop"
+
 cat > "$PREFIX/bin/ai-monitor" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 while true; do
