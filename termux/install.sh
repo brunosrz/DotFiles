@@ -431,8 +431,15 @@ echo "RAM disponível: ${mem_before} kB"
 echo "Carga CPU (1 min): ${cpu_before}"
 for p in $(pm list packages -3 | cut -d: -f2); do
   case "$p" in
-    com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp|com.google.android.inputmethod.latin|moe.shizuku.privileged.api|com.wo.voice2) echo "preservando $p" ;;
-    *) echo "encerrando e bloqueando reinício automático: $p"; cmd appops set "$p" RUN_ANY_IN_BACKGROUND ignore 2>/dev/null || true; cmd appops set "$p" RUN_IN_BACKGROUND ignore 2>/dev/null || true; am force-stop "$p" ;;
+    com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp|com.google.android.inputmethod.latin|moe.shizuku.privileged.api|com.wo.voice2) ;;
+    *)
+      cmd appops set "$p" RUN_ANY_IN_BACKGROUND ignore 2>/dev/null || true
+      cmd appops set "$p" RUN_IN_BACKGROUND ignore 2>/dev/null || true
+      if pids=$(pidof "$p" 2>/dev/null); then
+        echo "encerrando processo ativo: $p (PID $pids)"
+        am force-stop "$p"
+      fi
+      ;;
   esac
 done
 sleep 2
