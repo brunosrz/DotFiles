@@ -81,17 +81,15 @@ ai-select-model() {
 }
 
 ai-laya() {
-  if ! command -v laya-serve >/dev/null 2>&1; then
-    print 'Laya Server não está instalado. Execute: ai-laya-install' >&2
+  if [[ ! -x "$HOME/ai/bin/laya-termux" ]]; then
+    print 'Laya Server não está compilado. Execute: ai-laya-install' >&2
     return 1
   fi
   local config="$HOME/ai/config/laya.conf"
   [[ -r "$config" ]] && source "$config"
-  LAYA_DEVICE="${LAYA_DEVICE:-cpu}" \
-  LAYA_MODELS="${LAYA_MODELS:-multilingual}" \
-  LAYA_PRELOAD="${LAYA_PRELOAD:-1}" \
+  LAYA_ONNX_DIR="${LAYA_ONNX_DIR:-$HOME/ai/models/laya/multilingual}" \
   LAYA_API_KEY="${LAYA_API_KEY:-}" \
-  laya-serve --host "${LAYA_HOST:-127.0.0.1}" --port "${LAYA_PORT:-8123}"
+  "$HOME/ai/bin/laya-termux"
 }
 
 ai-turbo-available() {
@@ -118,7 +116,7 @@ ai-tmux() {
   if (( ! no_turbo )) && ai-turbo-available; then
     tmux split-window -v -t ai:0.1 'tail -n 20 -F ~/ai/logs/turbo.log'
   fi
-  if command -v laya-serve >/dev/null 2>&1; then
+  if [[ -x "$HOME/ai/bin/laya-termux" ]]; then
     tmux split-window -v -t ai:0.1 'zsh -lic ai-laya'
   fi
   tmux split-window -v -t ai:0.0 'ai-monitor'

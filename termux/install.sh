@@ -142,11 +142,22 @@ install_file "$TERMUX_DIR/zsh/.zshrc" "$HOME/.zshrc"
 install_file "$TERMUX_DIR/zsh/aliases" "$HOME/.termux/aliases"
 install_file "$TERMUX_DIR/.tmux.conf" "$HOME/.tmux.conf"
 
-# O Laya oficial depende de PyTorch, que não possui wheel compatível com o
-# Termux/Android ARM64. Não tentar resolver isso automaticamente: o pip entra
-# em backtracking por minutos e não altera o llama.cpp nem o TurboQuant.
-if ! command -v laya-serve >/dev/null 2>&1; then
-  printf 'Laya Server: instalação opcional não ativada (PyTorch ARM64 não está disponível no Termux).\n'
+info "Instalando Laya Server Termux do fork brunosrz/laya"
+if command -v cargo >/dev/null 2>&1 || pkg install -y rust >/dev/null 2>&1; then
+  laya_src="$AI_HOME/src/laya"
+  mkdir -p "$AI_HOME/src"
+  if [[ ! -d "$laya_src/.git" ]]; then
+    git -c http.version=HTTP/1.1 clone --depth=1 --branch feat/android-termux-laya-server \
+      https://github.com/brunosrz/laya.git "$laya_src"
+  else
+    git -C "$laya_src" -c http.version=HTTP/1.1 fetch --depth=1 origin feat/android-termux-laya-server
+    git -C "$laya_src" checkout -q feat/android-termux-laya-server
+    git -C "$laya_src" reset --hard origin/feat/android-termux-laya-server
+  fi
+  cargo build --manifest-path "$laya_src/laya-rust/termux/Cargo.toml" --release
+  install -m 700 "$laya_src/laya-rust/target/release/laya-termux" "$AI_HOME/bin/laya-termux"
+else
+  printf 'Laya Server: Rust não pôde ser instalado no Termux.\n' >&2
 fi
 
 # Configuração persistente do host SSH do Termux. A senha continua habilitada
@@ -362,13 +373,8 @@ chmod 700 "$PREFIX/bin/ai-turbo-build"
 
 cat > "$PREFIX/bin/ai-laya-install" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
-cat >&2 <<'MSG'
-Laya Server não pode ser instalado automaticamente neste Termux.
-O pacote oficial depende de PyTorch, que não possui wheel compatível com
-Android ARM64. Use o Laya em um host Linux/Apple Silicon ou forneça um build
-ONNX/ARM64 compatível antes de executar este comando novamente.
-MSG
-exit 1
+set -Eeuo pipefail
+exec "$HOME/DotFiles/termux/install.sh"
 EOF
 chmod 700 "$PREFIX/bin/ai-laya-install"
 
