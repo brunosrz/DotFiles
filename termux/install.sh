@@ -420,6 +420,8 @@ if ! command -v rish >/dev/null 2>&1; then
   echo 'Shizuku/rish não está disponível. Execute shizuku-install e configure o rish pelo menu Use adb shell do Shizuku.' >&2
   exit 1
 fi
+state="$HOME/.apps-stop.packages"
+rish -c 'pm list packages -3 | cut -d: -f2' > "$state"
 rish -c '
 mem_available() { awk "/^MemAvailable:/ {print \$2}" /proc/meminfo; }
 cpu_load() { awk "{print \$1}" /proc/loadavg; }
@@ -429,8 +431,8 @@ echo "RAM disponível: ${mem_before} kB"
 echo "Carga CPU (1 min): ${cpu_before}"
 for p in $(pm list packages -3 | cut -d: -f2); do
   case "$p" in
-    com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp|com.google.android.inputmethod.latin) echo "preservando $p" ;;
-    *) echo "encerrando $p"; am force-stop "$p" ;;
+    com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp|com.google.android.inputmethod.latin|moe.shizuku.privileged.api|com.wo.voice2) echo "preservando $p" ;;
+    *) echo "encerrando e bloqueando reinício automático: $p"; cmd appops set "$p" RUN_ANY_IN_BACKGROUND ignore 2>/dev/null || true; cmd appops set "$p" RUN_IN_BACKGROUND ignore 2>/dev/null || true; am force-stop "$p" ;;
   esac
 done
 sleep 2
@@ -443,6 +445,21 @@ awk -v b="$cpu_before" -v a="$cpu_after" "BEGIN {printf \"Redução da carga CPU
 '
 EOF
 chmod 700 "$PREFIX/bin/apps-stop"
+
+cat > "$PREFIX/bin/apps-start" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+command -v rish >/dev/null 2>&1 || { echo 'Shizuku/rish não está disponível.' >&2; exit 1; }
+state="$HOME/.apps-stop.packages"
+[[ -s "$state" ]] || { echo 'Nenhuma lista do apps-stop encontrada.'; exit 0; }
+while IFS= read -r p; do
+  [[ -n "$p" ]] || continue
+  rish -c "cmd appops set '$p' RUN_ANY_IN_BACKGROUND allow 2>/dev/null; cmd appops set '$p' RUN_IN_BACKGROUND allow 2>/dev/null"
+done < "$state"
+rm -f "$state"
+echo 'Restrições removidas. Abra os aplicativos manualmente quando quiser usá-los.'
+EOF
+chmod 700 "$PREFIX/bin/apps-start"
 
 cat > "$PREFIX/bin/ai-monitor" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
