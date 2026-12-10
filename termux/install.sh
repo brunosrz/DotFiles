@@ -206,7 +206,6 @@ if [ ! -f "$CONFIG_DIR/server.conf" ]; then
   api_key="$(openssl rand -hex 24)"
   cat > "$CONFIG_DIR/server.conf" <<EOF
 MODEL="$model_path"
-MODEL_ALIAS="qwen-local"
 HOST="0.0.0.0"
 PORT="8080"
 CONTEXT="2048"
@@ -218,6 +217,12 @@ EOF
   umask 022
 fi
 chmod 600 "$CONFIG_DIR/server.conf"
+# Older installations assigned a fixed alias even when another GGUF was
+# selected. Remove it so llama.cpp reports the loaded model path by default.
+if grep -q '^MODEL_ALIAS=' "$CONFIG_DIR/server.conf"; then
+  sed -i '/^MODEL_ALIAS=/d' "$CONFIG_DIR/server.conf"
+  chmod 600 "$CONFIG_DIR/server.conf"
+fi
 
 cat > "$PREFIX/bin/ai" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
@@ -253,7 +258,7 @@ start() {
   fi
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
   : > "$LOG"
-  nohup llama-server --model "$MODEL" --alias "$MODEL_ALIAS" --host "$HOST" \
+  nohup llama-server --model "$MODEL" --host "$HOST" \
     --port "$PORT" --ctx-size "$CONTEXT" --threads "$THREADS" \
     --threads-batch "$THREADS" --batch-size "$BATCH" \
     --n-gpu-layers "$GPU_LAYERS" --parallel 1 --cache-ram 0 \
@@ -323,7 +328,7 @@ turbo() {
   mkdir -p "$AI_HOME/logs" "$AI_HOME/run"
   turbo_libdir="$AI_HOME/src/lune-turboquant/build/bin"
   LD_LIBRARY_PATH="$turbo_libdir:${PREFIX:-/data/data/com.termux/files/usr}/lib" \
-  nohup "$binary" --model "$MODEL" --alias "$MODEL_ALIAS-turbo" \
+  nohup "$binary" --model "$MODEL" \
     --host "$HOST" --port "$((PORT + 1))" --ctx-size "$CONTEXT" \
     --threads "$THREADS" --threads-batch "$THREADS" --batch-size 32 \
     --cache-type-k turbo3 --cache-type-v turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \

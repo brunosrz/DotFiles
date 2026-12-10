@@ -113,6 +113,13 @@ o `llama-server` usa exatamente os valores do preset escolhido. Se o perfil
 exigir mais memória do que o Android consegue fornecer, o processo pode falhar
 ou ser encerrado pelo sistema; nesse caso, escolha manualmente um preset menor.
 
+O servidor não define alias fixo para o modelo. `ai-select-model` altera o
+caminho do GGUF em `server.conf`; após reiniciar, o llama.cpp publica o ID de
+roteamento em `/v1/models`. A Vectora consulta também `/props` para exibir o
+nome do arquivo carregado, sem confundir um alias antigo com a identidade do
+modelo. O ID de `/v1/models` continua sendo usado nas requisições para que o
+servidor as roteie corretamente.
+
 ## tmux
 
 O instalador também aplica `.tmux.conf`, usando Zsh, UTF-8, true color, mouse e
@@ -224,10 +231,14 @@ termux-ssh-status
 Se o Vectora estiver no Arch Linux, teste o caminho completo pelo Tailscale:
 
 ```sh
+ai_api_key="$(ssh celular-ai 'source ~/ai/config/server.conf; printf %s "$API_KEY"')"
+model_id="$(curl -fsS -H "Authorization: Bearer $ai_api_key" \
+  http://100.115.214.83:8080/v1/models | jq -r '.data[0].id')"
 curl http://100.115.214.83:8080/v1/chat/completions \
-  -H "Authorization: Bearer $AI_API_KEY" \
+  -H "Authorization: Bearer $ai_api_key" \
   -H 'Content-Type: application/json' \
-  -d '{"model":"qwen-local","messages":[{"role":"user","content":"Olá, celular"}]}'
+  -d "$(jq -nc --arg model "$model_id" \
+    '{model:$model,messages:[{role:"user",content:"Olá, celular"}]}')"
 ```
 
 O build atual usa CPU ARM/NEON; a mensagem `no usable GPU found` é esperada.
