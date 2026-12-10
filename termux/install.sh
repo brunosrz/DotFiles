@@ -293,6 +293,14 @@ stop() {
   fi
   rm -f "$PID"
   pkill -TERM -f '[l]aya-serve' 2>/dev/null || true
+  if [ -s "$AI_HOME/run/laya.pid" ]; then
+    laya_pid="$(cat "$AI_HOME/run/laya.pid")"
+    if [[ "$laya_pid" =~ ^[0-9]+$ ]]; then
+      kill "$laya_pid" 2>/dev/null || true
+    fi
+    rm -f "$AI_HOME/run/laya.pid"
+  fi
+  pkill -TERM -x laya-termux 2>/dev/null || true
   if [ -s "$AI_HOME/run/turbo.pid" ]; then
     turbo_pid="$(cat "$AI_HOME/run/turbo.pid")"
     if [[ "$turbo_pid" =~ ^[0-9]+$ ]]; then
