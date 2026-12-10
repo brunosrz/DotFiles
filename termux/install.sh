@@ -206,6 +206,7 @@ if [ ! -f "$CONFIG_DIR/server.conf" ]; then
   api_key="$(openssl rand -hex 24)"
   cat > "$CONFIG_DIR/server.conf" <<EOF
 MODEL="$model_path"
+MODEL_ALIAS="$(basename "$model_path" .gguf)"
 HOST="0.0.0.0"
 PORT="8080"
 CONTEXT="2048"
@@ -217,18 +218,23 @@ EOF
   umask 022
 fi
 chmod 600 "$CONFIG_DIR/server.conf"
-# Older installations assigned a fixed alias even when another GGUF was
-# selected. Remove it so llama.cpp reports the loaded model path by default.
+# Keep the configured alias synchronized with the selected GGUF instead of
+# leaving a stale qwen-local alias on another model.
+current_model=$(sed -n 's/^MODEL="\(.*\)"/\1/p' "$CONFIG_DIR/server.conf")
+current_alias=$(basename "$current_model" .gguf)
 if grep -q '^MODEL_ALIAS=' "$CONFIG_DIR/server.conf"; then
-  sed -i '/^MODEL_ALIAS=/d' "$CONFIG_DIR/server.conf"
-  chmod 600 "$CONFIG_DIR/server.conf"
+  sed -i "s|^MODEL_ALIAS=.*|MODEL_ALIAS=\"$current_alias\"|" "$CONFIG_DIR/server.conf"
+else
+  printf 'MODEL_ALIAS="%s"\n' "$current_alias" >> "$CONFIG_DIR/server.conf"
 fi
+chmod 600 "$CONFIG_DIR/server.conf"
 
 cat > "$PREFIX/bin/ai" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 AI_HOME="${AI_HOME:-$HOME/ai}"
 source "$AI_HOME/config/server.conf"
+MODEL_ALIAS="${MODEL_ALIAS:-$(basename "$MODEL" .gguf)}"
 LOG="$AI_HOME/logs/server.log"
 PID="$AI_HOME/run/server.pid"
 
@@ -259,6 +265,7 @@ start() {
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
   : > "$LOG"
   nohup llama-server --model "$MODEL" --host "$HOST" \
+    --alias "$MODEL_ALIAS" \
     --port "$PORT" --ctx-size "$CONTEXT" --threads "$THREADS" \
     --threads-batch "$THREADS" --batch-size "$BATCH" \
     --n-gpu-layers "$GPU_LAYERS" --parallel 1 --cache-ram 0 \
@@ -329,6 +336,7 @@ turbo() {
   turbo_libdir="$AI_HOME/src/lune-turboquant/build/bin"
   LD_LIBRARY_PATH="$turbo_libdir:${PREFIX:-/data/data/com.termux/files/usr}/lib" \
   nohup "$binary" --model "$MODEL" \
+    --alias "$MODEL_ALIAS-turbo" \
     --host "$HOST" --port "$PORT" --ctx-size "$CONTEXT" \
     --threads "$THREADS" --threads-batch "$THREADS" --batch-size 32 \
     --cache-type-k turbo3 --cache-type-v turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \

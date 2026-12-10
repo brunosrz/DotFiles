@@ -50,7 +50,7 @@ ai-models-install() {
 
 ai-select-model() {
   local -a models
-  local choice selected config tmp
+  local choice selected config tmp alias
   models=("$HOME"/ai/models/*.gguf(N))
   if (( ${#models[@]} == 0 )); then
     print "Nenhum modelo GGUF encontrado em $HOME/ai/models" >&2
@@ -68,13 +68,15 @@ ai-select-model() {
     print 'Escolha inválida.' >&2
   done
   selected="${models[$choice]}"
+  alias="${selected:t:r}"
   config="$HOME/ai/config/server.conf"
   tmp="${config}.tmp.$$"
-  awk -v model="$selected" '
+  awk -v model="$selected" -v alias="$alias" '
     BEGIN { updated = 0 }
     /^MODEL=/ { print "MODEL=\"" model "\""; updated = 1; next }
+    /^MODEL_ALIAS=/ { print "MODEL_ALIAS=\"" alias "\""; alias_updated = 1; next }
     { print }
-    END { if (!updated) print "MODEL=\"" model "\"" }
+    END { if (!updated) print "MODEL=\"" model "\""; if (!alias_updated) print "MODEL_ALIAS=\"" alias "\"" }
   ' "$config" > "$tmp" && mv "$tmp" "$config"
   chmod 600 "$config"
   print "Modelo selecionado: ${selected##*/}"
