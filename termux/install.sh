@@ -89,7 +89,7 @@ pkg update -y
 pkg upgrade -y
 
 info "Instalando dependências"
-pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh python llama-cpp ncurses ncurses-utils termux-services
+pkg install -y bash coreutils curl git gh jq openssh openssl openssl-tool procps tmux htop zsh python llama-cpp onnxruntime ncurses ncurses-utils termux-services
 hash -r
 git config --global http.version HTTP/1.1
 if ! command -v openssl >/dev/null 2>&1; then
