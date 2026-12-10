@@ -154,7 +154,9 @@ if command -v cargo >/dev/null 2>&1 || pkg install -y rust >/dev/null 2>&1; then
     git -C "$laya_src" checkout -q feat/android-termux-laya-server
     git -C "$laya_src" reset --hard origin/feat/android-termux-laya-server
   fi
-  cargo build --manifest-path "$laya_src/laya-rust/termux/Cargo.toml" --release
+  # Android/Termux storage can race when Cargo archives many crates in parallel.
+  # A single job is slower but avoids intermittent missing-object failures.
+  CARGO_BUILD_JOBS=1 cargo build --manifest-path "$laya_src/laya-rust/termux/Cargo.toml" --release -j1
   install -m 700 "$laya_src/laya-rust/target/release/laya-termux" "$AI_HOME/bin/laya-termux"
 else
   printf 'Laya Server: Rust não pôde ser instalado no Termux.\n' >&2
