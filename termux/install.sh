@@ -420,7 +420,7 @@ if ! command -v rish >/dev/null 2>&1; then
   echo 'Shizuku/rish não está disponível. Execute shizuku-install e configure o rish pelo menu Use adb shell do Shizuku.' >&2
   exit 1
 fi
-rish -c 'for p in $(pm list packages -3 | cut -d: -f2); do case "$p" in com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp) echo "preservando $p" ;; *) echo "encerrando $p"; am force-stop "$p" ;; esac; done'
+rish -c 'for p in $(pm list packages -3 | cut -d: -f2); do case "$p" in com.termux|com.termux.api|com.tailscale.ipn|com.whatsapp|com.google.android.inputmethod.latin) echo "preservando $p" ;; *) echo "encerrando $p"; am force-stop "$p" ;; esac; done'
 EOF
 chmod 700 "$PREFIX/bin/apps-stop"
 
