@@ -100,23 +100,31 @@ ai-turbo-available() {
 }
 
 ai-tmux() {
-  local no_turbo=0
-  [[ "${1:-}" == --no-turbo ]] && no_turbo=1
+  local no_turbo=0 no_laya=0 arg
+  for arg in "$@"; do
+    case "$arg" in
+      --no-turbo) no_turbo=1 ;;
+      --no-laya) no_laya=1 ;;
+      *) print "Uso: ai-tmux [--no-turbo] [--no-laya]" >&2; return 2 ;;
+    esac
+  done
   if tmux has-session -t ai 2>/dev/null; then
     tmux attach-session -t ai
     return
   fi
   ai-select-model || return
   if (( ! no_turbo )) && ai-turbo-available; then
-    tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai turbo; ai start; exec zsh -l'"
+    tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai turbo; exec zsh -l'"
   else
     tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai start; exec zsh -l'"
   fi
-  tmux split-window -h -t ai:0 'tail -n 20 -F ~/ai/logs/server.log'
+  local engine_log="$HOME/ai/logs/server.log"
+  (( ! no_turbo )) && engine_log="$HOME/ai/logs/turbo.log"
+  tmux split-window -h -t ai:0 "tail -n 20 -F '$engine_log'"
   if (( ! no_turbo )) && ai-turbo-available; then
     tmux split-window -v -t ai:0.1 'tail -n 20 -F ~/ai/logs/turbo.log'
   fi
-  if [[ -x "$HOME/ai/bin/laya-termux" ]]; then
+  if (( ! no_laya )) && [[ -x "$HOME/ai/bin/laya-termux" ]]; then
     tmux split-window -v -t ai:0.1 'zsh -lic ai-laya'
   fi
   tmux split-window -v -t ai:0.0 'ai-monitor'

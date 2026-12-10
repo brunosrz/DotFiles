@@ -21,12 +21,25 @@ check() {
     printf '  %-12s %-6s OFFLINE\n' "$name" "$code"
   fi
 }
+check_process() {
+  local name=$1 pattern=$2
+  if pgrep -f "$pattern" >/dev/null 2>&1; then
+    printf '  %-12s %-6s ONLINE\n' "$name" "200"
+  else
+    printf '  %-12s %-6s OFFLINE\n' "$name" "000"
+  fi
+}
 printf '\n=== Celular AI ===\n'
 printf '  host         %s\n' "$(hostname)"
 printf '  modelo       %s\n' "$(awk -F\" '/^MODEL=/ {print $2}' "$HOME/ai/config/server.conf" 2>/dev/null || printf desconhecido)"
 printf '\nServiços:\n'
-check llama.cpp http://127.0.0.1:8080/health
-check TurboQuant http://127.0.0.1:8081/health
+if pgrep -f '[l]lama-server-turbo' >/dev/null 2>&1; then
+  check_process TurboQuant '[l]lama-server-turbo'
+  printf '  %-12s %-6s OFFLINE\n' 'llama.cpp' '000'
+else
+  check llama.cpp http://127.0.0.1:8080/health
+  printf '  %-12s %-6s OFFLINE\n' 'TurboQuant' '000'
+fi
 check Laya http://127.0.0.1:8123/health
 printf '\nProcessos:\n'
 pgrep -af 'llama|turbo|laya' || printf '  nenhum processo encontrado\n'

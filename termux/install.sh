@@ -329,20 +329,20 @@ turbo() {
   turbo_libdir="$AI_HOME/src/lune-turboquant/build/bin"
   LD_LIBRARY_PATH="$turbo_libdir:${PREFIX:-/data/data/com.termux/files/usr}/lib" \
   nohup "$binary" --model "$MODEL" \
-    --host "$HOST" --port "$((PORT + 1))" --ctx-size "$CONTEXT" \
+    --host "$HOST" --port "$PORT" --ctx-size "$CONTEXT" \
     --threads "$THREADS" --threads-batch "$THREADS" --batch-size 32 \
     --cache-type-k turbo3 --cache-type-v turbo3 --n-gpu-layers 0 --api-key "$API_KEY" \
     --jinja >>"$AI_HOME/logs/turbo.log" 2>&1 &
   echo $! >"$AI_HOME/run/turbo.pid"
-  local turbo_url="http://127.0.0.1:$((PORT + 1))/health"
+  local turbo_url="http://127.0.0.1:$PORT/health"
   for _ in {1..20}; do
     if curl -fsS "$turbo_url" >/dev/null 2>&1; then
-      echo "TurboQuant pronto em http://$HOST:$((PORT + 1))/v1"
+      echo "TurboQuant pronto em http://$HOST:$PORT/v1"
       return 0
     fi
     sleep 1
   done
-  echo "TurboQuant não abriu a porta $((PORT + 1)). Veja: $AI_HOME/logs/turbo.log" >&2
+  echo "TurboQuant não abriu a porta $PORT. Veja: $AI_HOME/logs/turbo.log" >&2
   kill "$(cat "$AI_HOME/run/turbo.pid")" 2>/dev/null || true
   return 1
 }
@@ -406,7 +406,7 @@ ai-turbo-build compilar fork TurboQuant para Android ARM64
 ai-laya       iniciar Laya Server experimental na porta 8123
 ai-laya-install instalar/reparar Laya Server (CPU/ONNX)
 ai-config     presets min/normal/extra, RAM, contexto, CPU, porta e modelo
-ai-tmux        abrir painel tmux de IA (use --no-turbo para omitir TurboQuant)
+ai-tmux        TurboQuant + Laya (use --no-turbo para llama.cpp, --no-laya para omitir Laya)
 ai-monitor     monitorar CPU/RAM/temperatura
 tm             sessão tmux principal
 tm-new         criar sessão tmux
