@@ -1871,6 +1871,7 @@ install_post_python_packages() {
   for requested in "$@"; do
     case "$requested:$manager" in
       gh:pacman|gh:apk) package=github-cli ;;
+      adb:pacman) package=android-tools ;;
       zsh:nix) package=zsh ;;
       tmux:nix) package=tmux ;;
       *) package=$requested ;;
@@ -1911,7 +1912,7 @@ install_post_python_packages() {
   esac
 }
 
-install_post_python_packages gh
+install_post_python_packages gh adb
 
 # Authenticate GitHub CLI from the source checkout's .env without sourcing the
 # file or exposing its token in logs. The environment file is intentionally not
