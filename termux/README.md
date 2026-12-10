@@ -39,11 +39,13 @@ ai logs        # acompanha os logs
 ai stop        # encerra o servidor
 ai restart     # reinicia
 ai config      # mostra a configuração
-ai turbo       # inicia TurboQuant experimental na porta 8081
+ai turbo       # inicia TurboQuant experimental na porta 8080
 ai-turbo-build # compila o fork TurboQuant para Android ARM64
-ai-tmux       # abre os painéis da IA (llama.cpp, logs e monitor)
+ai-tmux       # abre TurboQuant + Laya (mesma porta 8080)
 ai-laya       # inicia o Laya Server para decisões System One
-ai-tmux --no-turbo # abre sem o painel/servidor TurboQuant
+ai-tmux --no-turbo # abre llama.cpp + Laya
+ai-tmux --no-laya  # abre somente o motor escolhido
+ai-tmux --no-turbo --no-laya # abre somente llama.cpp
 ai-monitor    # monitor contínuo de CPU, RAM, swap e temperatura
 ai-config --help # presets de RAM, contexto, threads e lote
 ai-help       # lista todos os aliases
@@ -103,8 +105,9 @@ Por padrão, a API escuta na porta `8080` em todas as interfaces. Para o
 notebook, use o IP Wi-Fi do celular ou o endereço Tailscale, por exemplo
 `http://100.x.y.z:8080`.
 
-O servidor TurboQuant usa a porta `8081` quando iniciado. Os dois processos
-possuem logs separados em `~/ai/logs/server.log` e `~/ai/logs/turbo.log`.
+TurboQuant e llama.cpp são motores alternativos e usam a mesma porta `8080`;
+nunca são iniciados juntos. Eles possuem logs separados em `~/ai/logs/server.log`
+e `~/ai/logs/turbo.log`. O Laya fica na porta `8123`.
 
 O arquivo `~/ai/config/server.conf` permite trocar modelo, contexto, threads e
 porta sem reinstalar. A chave da API é gerada localmente e não é versionada.
@@ -129,10 +132,10 @@ entre painéis. O alias `tm` anexa à sessão `main` ou cria essa sessão.
 
 `ai-tmux` cria uma sessão chamada `ai` com até quatro painéis:
 
-1. servidor llama.cpp;
-2. log do llama.cpp;
+1. servidor do motor selecionado (TurboQuant por padrão);
+2. log do motor selecionado;
 3. monitor de CPU/RAM/swap/temperatura;
-4. log do TurboQuant, quando o binário experimental existe.
+4. log do Laya, quando habilitado.
 
 O quarto painel pode ficar sem texto enquanto o TurboQuant não escreve novas
 linhas; ele é um `tail -F` aguardando eventos, não um shell travado.
