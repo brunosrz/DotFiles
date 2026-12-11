@@ -116,10 +116,11 @@ ai-tmux() {
   if tmux has-session -t ai 2>/dev/null; then
     # Rebuild sessions created by older versions that had duplicate engine logs.
     # A current session has at most one tail for each engine log.
-    local turbo_log_panes
+    local pane_count turbo_log_panes
+    pane_count=$(tmux list-panes -t ai:0 2>/dev/null | wc -l | tr -d ' ')
     turbo_log_panes=$(tmux list-panes -t ai:0 -F '#{pane_start_command}' 2>/dev/null \
       | grep -c 'logs/turbo\.log' || true)
-    if (( turbo_log_panes < 2 )); then
+    if (( pane_count <= 4 && turbo_log_panes < 2 )); then
       tmux attach-session -t ai
       return
     fi
