@@ -105,6 +105,10 @@ ai-tmux() {
   # SSH sessions may not inherit Termux's ncurses database. Explicitly point
   # tmux at it so xterm-256color works both locally and through SSH.
   export TERMINFO_DIRS="${PREFIX:-/data/data/com.termux/files/usr}/share/terminfo:/usr/share/terminfo"
+  # Termux ships tmux-256color but not xterm-256color on minimal installs.
+  [[ -n "${TERM:-}" && "${TERM}" != dumb ]] || TERM=tmux-256color
+  [[ "${TERM}" == xterm-256color ]] && TERM=tmux-256color
+  export TERM
   local no_turbo=0 no_laya=0 arg
   for arg in "$@"; do
     case "$arg" in
