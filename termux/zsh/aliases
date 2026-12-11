@@ -126,11 +126,8 @@ ai-tmux() {
   local engine_log="$HOME/ai/logs/server.log"
   (( ! no_turbo )) && engine_log="$HOME/ai/logs/turbo.log"
   tmux split-window -h -t ai:0 "tail -n 20 -F '$engine_log'"
-  if (( ! no_turbo )) && ai-turbo-available; then
-    tmux split-window -v -t ai:0.1 'tail -n 20 -F ~/ai/logs/turbo.log'
-  fi
   if (( ! no_laya )) && [[ -x "$HOME/ai/bin/laya-termux" ]]; then
-    tmux split-window -v -t ai:0.1 'zsh -lic ai-laya'
+    tmux split-window -v -t ai:0.0 'zsh -lic ai-laya'
   fi
   tmux split-window -v -t ai:0.0 'ai-monitor'
   tmux select-pane -t ai:0.0

@@ -130,10 +130,11 @@ um prefixo `Ctrl-A`. Os atalhos principais são `Ctrl-A |` para dividir na
 horizontal, `Ctrl-A -` para dividir na vertical e `Ctrl-A h/j/k/l` para navegar
 entre painéis. O alias `tm` anexa à sessão `main` ou cria essa sessão.
 
-`ai-tmux` cria uma sessão chamada `ai` com até quatro painéis:
+`ai-tmux` cria uma sessão chamada `ai` com até quatro painéis, usando um único
+painel lateral para o log do motor atualmente selecionado:
 
 1. servidor do motor selecionado (TurboQuant por padrão);
-2. log do motor selecionado;
+2. log do motor selecionado (TurboQuant ou llama.cpp, ocupando toda a lateral);
 3. monitor de CPU/RAM/swap/temperatura;
 4. log do Laya, quando habilitado.
 
