@@ -604,7 +604,7 @@ elif [[ "$OP_SYSTEM" == arch ]]; then
     # LinuxToys is an optional Rust-heavy AUR app.  Do not make a full
     # desktop setup fail only because its build needs several GiB of free
     # space (especially on small root volumes).
-    required_commands+=(winboat womic)
+    required_commands+=(winboat)
   fi
 fi
 if [[ "$OP_SYSTEM" == pop || "$OP_SYSTEM" == ubuntu ]]; then
@@ -717,9 +717,6 @@ preflight_has_command() {
       ;;
     wvkbd-mobintl)
       [[ "$OP_SYSTEM" == arch ]] && pacman -Q wvkbd >/dev/null 2>&1 && return 0
-      ;;
-    womic)
-      [[ "$OP_SYSTEM" == arch ]] && pacman -Q womic >/dev/null 2>&1 && return 0
       ;;
   esac
   return 1
@@ -869,7 +866,7 @@ install_arch_aur_apps() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   if [[ "$(uname -m)" == x86_64 ]]; then
-    aur_packages+=(linuxtoys-bin winboat-bin womic)
+    aur_packages+=(linuxtoys-bin winboat-bin)
   fi
 
   if ! command -v yay >/dev/null 2>&1; then
@@ -1007,42 +1004,41 @@ configure_arch_zram() {
   logsuccess "zram configurado para 12 GiB; reinicie para aplicar."
 }
 
+install_phone_mic() {
+  local src="$HOME/.local/share/phone-mic"
+  [[ "$OP_SYSTEM" == arch ]] || return 0
+  command -v pipewire >/dev/null 2>&1 || return 0
+  loginfo "Instalando Phone Mic para PipeWire"
+  if [[ ! -d "$src/.git" ]]; then
+    run_install_job "Clone Phone Mic" git clone --depth=1 \
+      https://github.com/sharjeelmazhar/phone-mic.git "$src"
+  else
+    run_install_job "Update Phone Mic" git -C "$src" pull --ff-only
+  fi
+  run_install_job "Configure Phone Mic" bash -c \
+    'cd "$1" && ./install.sh' dotfiles-phone-mic "$src"
+  mkdir -p "$HOME/.config/phone-mic"
+  if [[ ! -f "$HOME/.config/phone-mic/config" ]]; then
+    cat > "$HOME/.config/phone-mic/config" <<EOF
+AUDIO_SOURCE="${PHONE_MIC_AUDIO_SOURCE:-mic}"
+BUFFER_MS="${PHONE_MIC_BUFFER_MS:-200}"
+PHONE_ADDR="${PHONE_MIC_ADDR:-100.115.214.83}"
+SCAN=0
+AUTO_DEFAULT=0
+KEEP_DEFAULT=0
+EOF
+  fi
+  logsuccess "Phone Mic configurado; use 'phone-mic pair' para parear o Galaxy S21 FE."
+}
+
 configure_arch_laptop_services() {
-  local wo_mic_modules_config=/etc/modules-load.d/wo-mic.conf
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
 
   configure_arch_zram
 
-  if command -v womic >/dev/null 2>&1; then
-    if [[ ! -f "$wo_mic_modules_config" ]] ||
-      ! grep -Fxq 'snd_aloop' "$wo_mic_modules_config"; then
-      if [[ -e "$wo_mic_modules_config" || -L "$wo_mic_modules_config" ]]; then
-        run_install_job "Back up the current WO Mic module-load configuration" \
-          sudo cp -a "$wo_mic_modules_config" "$wo_mic_modules_config.bak"
-      fi
-      run_install_job "Load the WO Mic loopback sound card at boot" \
-        sudo install -D -m 0644 "$REPO_DIR/desktop/modules-load.d/wo-mic.conf" \
-        "$wo_mic_modules_config"
-    fi
-    run_install_job "Load the WO Mic loopback sound card now" sudo modprobe snd_aloop
-  fi
-
-  if command -v womic >/dev/null 2>&1; then
-    backup_and_link "$REPO_DIR/desktop/alsa/wo-mic.conf" \
-      "$HOME/.config/wo-mic/asound.conf"
-  fi
-
-  if command -v pipewire-pulse >/dev/null 2>&1 && command -v womic >/dev/null 2>&1; then
-    backup_and_link \
-      "$REPO_DIR/desktop/pipewire/pipewire-pulse.conf.d/52-wo-mic-source.conf" \
-      "$HOME/.config/pipewire/pipewire-pulse.conf.d/52-wo-mic-source.conf"
-  fi
-
-  if command -v pipewire >/dev/null 2>&1 && command -v womic >/dev/null 2>&1; then
-    backup_and_link "$REPO_DIR/desktop/bin/womic" "$HOME/.local/bin/womic"
-  fi
+  install_phone_mic
 
   if systemctl is-active --quiet NetworkManager.service; then
     logsuccess "NetworkManager já está ativo."
