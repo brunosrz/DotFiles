@@ -111,8 +111,16 @@ ai-tmux() {
     esac
   done
   if tmux has-session -t ai 2>/dev/null; then
-    tmux attach-session -t ai
-    return
+    # Rebuild sessions created by older versions that had duplicate engine logs.
+    # A current session has at most one tail for each engine log.
+    local turbo_log_panes
+    turbo_log_panes=$(tmux list-panes -t ai:0 -F '#{pane_start_command}' 2>/dev/null \
+      | grep -c 'logs/turbo\.log' || true)
+    if (( turbo_log_panes < 2 )); then
+      tmux attach-session -t ai
+      return
+    fi
+    tmux kill-session -t ai
   fi
   # The two engines share port 8080. Stop any previous engine before choosing
   # the requested mode so a stale llama-server cannot mask TurboQuant.
