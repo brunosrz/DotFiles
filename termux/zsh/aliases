@@ -134,14 +134,16 @@ ai-tmux() {
   else
     tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai start; exec zsh -l'"
   fi
+  local main_pane
+  main_pane=$(tmux display-message -p -t ai:0.0 '#{pane_id}')
   local engine_log="$HOME/ai/logs/server.log"
   (( ! no_turbo )) && engine_log="$HOME/ai/logs/turbo.log"
-  tmux split-window -h -t ai:0 "tail -n 20 -F '$engine_log'"
+  tmux split-window -h -t "$main_pane" "tail -n 20 -F '$engine_log'"
   if (( ! no_laya )) && [[ -x "$HOME/ai/bin/laya-termux" ]]; then
-    tmux split-window -v -t ai:0.0 'zsh -lic ai-laya'
+    tmux split-window -v -t "$main_pane" 'zsh -lic ai-laya'
   fi
-  tmux split-window -v -t ai:0.0 'ai-monitor'
-  tmux select-pane -t ai:0.0
+  tmux split-window -v -t "$main_pane" 'ai-monitor'
+  tmux select-pane -t "$main_pane"
   tmux attach-session -t ai
 }
 alias tm='tmux attach-session -t main 2>/dev/null || tmux new-session -s main'
