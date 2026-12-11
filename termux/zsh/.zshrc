@@ -1,10 +1,14 @@
 autoload -Uz compinit && compinit
 autoload -Uz colors && colors
 
-# Terminfo portátil para sessões SSH/tmux iniciadas a partir do Arch Linux.
+# Termux ships tmux-256color in its ncurses database, but minimal installs may
+# not include xterm-256color. Use the available entry for SSH/tmux sessions.
 if [[ -z "${TERM:-}" || "${TERM:-}" == dumb ]]; then
-  export TERM=xterm-256color
+  export TERM=tmux-256color
+elif [[ "$TERM" == xterm-256color ]]; then
+  export TERM=tmux-256color
 fi
+export TERMINFO_DIRS="${PREFIX:-/data/data/com.termux/files/usr}/share/terminfo:/usr/share/terminfo"
 
 setopt autocd
 setopt HIST_IGNORE_DUPS
