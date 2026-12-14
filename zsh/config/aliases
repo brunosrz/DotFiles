@@ -81,6 +81,19 @@ alias brewupdate='brew update ; brew upgrade ; omz update ; brew cleanup'
 alias zs='. ~/.zshenv ; . ~/.zshrc'  # recarregar config rápido
 alias brewcheck='brew leaves | sort'
 
+# Monta novamente o SSD externo NTFS configurado em /mnt/externo.
+externo_mount() {
+  sudo systemctl daemon-reload || return $?
+  if mountpoint -q /mnt/externo; then
+    printf 'SSD externo já está montado em /mnt/externo.\n'
+  else
+    sudo mount /mnt/externo || return $?
+    printf 'SSD externo montado em /mnt/externo.\n'
+  fi
+  findmnt /mnt/externo
+}
+alias externo-mount='externo_mount'
+
 # Regenerate shortcuts for repositories on the removable SSD and the Desktop,
 # then load them in this shell immediately. The SSD aliases resolve its UUID
 # and require it to be mounted at /mnt/externo.
