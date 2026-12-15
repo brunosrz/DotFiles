@@ -1073,12 +1073,8 @@ configure_arch_selected_desktop() {
   local greeter_command session_config
   [[ "$OP_SYSTEM" == arch && "$ARCH_DESKTOP_CHOICE" != keep ]] || return 0
 
-  # Preserve the classic Dolphin layout with its visible menu bar. Panel
-  # visibility remains user-controlled through View > Panels.
-  if command -v kwriteconfig6 >/dev/null 2>&1; then
-    kwriteconfig6 --file "$HOME/.config/dolphinrc" \
-      --group MainWindow --key MenuBar Enabled
-  fi
+  # Keep Dolphin's modern default layout: compact toolbar, Places panel and
+  # hidden menu bar. Panel visibility remains user-controlled through View.
   # Dolphin persists panel visibility in the session state. Remove only that
   # stale session snapshot so the default layout returns (Places only), while
   # preserving the user's actual Dolphin configuration via the normal backup.
