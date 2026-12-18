@@ -37,14 +37,6 @@ info 'Instalando runtimes e ferramentas (não instala jogos, Steam ou launchers)
 mkdir -p "$HOME/.config/MangoHud" "$HOME/.config/environment.d" "$HOME/.local/bin"
 mkdir -p "$HOME/Games" "$HOME/.local/share/lutris" "$HOME/.local/share/umu"
 
-gpu_card_index=0
-for vendor_path in /sys/class/drm/card*/device/vendor; do
-  [[ -r "$vendor_path" ]] || continue
-  gpu_card_index=${vendor_path%/device/vendor}
-  gpu_card_index=${gpu_card_index##*card}
-  break
-done
-
 info 'Preparando diretórios para Wine, Lutris e UMU'
 export WINEPREFIX="${WINEPREFIX:-$HOME/Games/default-prefix}"
 mkdir -p "$WINEPREFIX"
@@ -56,10 +48,6 @@ renice=10
 desiredgov=performance
 softrealtime=auto
 inhibit_screensaver=1
-
-[gpu]
-apply_gpu_optimisations=accept-responsibility
-gpu_device=$gpu_card_index
 EOF
 
 info 'Configurando MangoHud'
@@ -127,3 +115,4 @@ printf '\nConfiguração concluída. Nenhum jogo, Steam ou launcher de loja foi 
 printf 'Comandos auxiliares: game-run COMANDO e wine-game PROGRAMA.exe\n'
 printf 'Lutris usa Wine-GE quando selecionado; UMU permite Proton fora da Steam.\n'
 printf 'Se o teste reclamar de governor/renice, encerre a sessão e entre novamente para aplicar 10-gamemode.conf.\n'
+printf 'Em GPUs Intel, o GameMode não aplica otimizações específicas de vendor; Vulkan continua ativo normalmente.\n'
