@@ -37,12 +37,20 @@ info 'Instalando runtimes e ferramentas (não instala jogos, Steam ou launchers)
 mkdir -p "$HOME/.config/MangoHud" "$HOME/.config/environment.d" "$HOME/.local/bin"
 mkdir -p "$HOME/Games" "$HOME/.local/share/lutris" "$HOME/.local/share/umu"
 
+gpu_card_index=0
+for vendor_path in /sys/class/drm/card*/device/vendor; do
+  [[ -r "$vendor_path" ]] || continue
+  gpu_card_index=${vendor_path%/device/vendor}
+  gpu_card_index=${gpu_card_index##*card}
+  break
+done
+
 info 'Preparando diretórios para Wine, Lutris e UMU'
 export WINEPREFIX="${WINEPREFIX:-$HOME/Games/default-prefix}"
 mkdir -p "$WINEPREFIX"
 
 info 'Configurando GameMode'
-cat > "$HOME/.config/gamemode.ini" <<'EOF'
+cat > "$HOME/.config/gamemode.ini" <<EOF
 [general]
 renice=10
 desiredgov=performance
@@ -51,7 +59,7 @@ inhibit_screensaver=1
 
 [gpu]
 apply_gpu_optimisations=accept-responsibility
-gpu_device=0
+gpu_device=$gpu_card_index
 EOF
 
 info 'Configurando MangoHud'
@@ -101,8 +109,8 @@ exec gamemoderun mangohud wine "$@"
 EOF
 chmod 0755 "$HOME/.local/bin/wine-game"
 
-if command -v systemctl >/dev/null 2>&1 && systemctl --user --quiet is-enabled gamemoded.service 2>/dev/null; then
-  systemctl --user enable --now gamemoded.service
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user enable --now gamemoded.service 2>/dev/null || true
 fi
 
 info 'Validando Vulkan e GameMode'
@@ -118,3 +126,4 @@ fi
 printf '\nConfiguração concluída. Nenhum jogo, Steam ou launcher de loja foi instalado.\n'
 printf 'Comandos auxiliares: game-run COMANDO e wine-game PROGRAMA.exe\n'
 printf 'Lutris usa Wine-GE quando selecionado; UMU permite Proton fora da Steam.\n'
+printf 'Se o teste reclamar de governor/renice, encerre a sessão e entre novamente para aplicar 10-gamemode.conf.\n'
