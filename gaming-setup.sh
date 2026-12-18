@@ -47,8 +47,6 @@ mkdir -p "$HOME/.config/systemd/user/gamemoded.service.d"
 cat > "$HOME/.config/systemd/user/gamemoded.service.d/10-gaming-performance.conf" <<'EOF'
 [Service]
 LimitNICE=10
-AmbientCapabilities=CAP_SYS_NICE
-CapabilityBoundingSet=CAP_SYS_NICE
 EOF
 
 info 'Preparando diretórios para Wine, Lutris e UMU'
