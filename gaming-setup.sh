@@ -34,6 +34,12 @@ fi
 info 'Instalando runtimes e ferramentas (não instala jogos, Steam ou launchers)'
 "${SUDO[@]}" pacman -S --needed "${packages[@]}"
 
+if getent group gamemode >/dev/null 2>&1 && ! id -nG "$USER" | tr ' ' '\n' | grep -qx gamemode; then
+  info 'Adicionando o usuário ao grupo gamemode'
+  "${SUDO[@]}" usermod -aG gamemode "$USER"
+  printf 'Grupo gamemode adicionado; encerre a sessão gráfica e entre novamente para ativar as permissões.\n'
+fi
+
 mkdir -p "$HOME/.config/MangoHud" "$HOME/.config/environment.d" "$HOME/.local/bin"
 mkdir -p "$HOME/Games" "$HOME/.local/share/lutris" "$HOME/.local/share/umu"
 
