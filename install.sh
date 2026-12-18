@@ -919,9 +919,13 @@ install_arch_aur_apps() {
 }
 
 install_arch_selected_desktop() {
-  local -a native_packages=(noctalia noctalia-greeter greetd)
+  local -a native_packages=(
+    noctalia noctalia-greeter greetd
+    dolphin breeze-icons ffmpegthumbs kdegraphics-thumbnailers ark konsole
+    dolphin-plugins
+  )
   local -a aur_packages=()
-  local -a pacman_options=(-S --needed)
+  local -a pacman_options=(-Syu --needed)
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   case "$ARCH_DESKTOP_CHOICE" in
@@ -938,7 +942,7 @@ install_arch_selected_desktop() {
   esac
 
   [[ "${OM_INSTALL_ASSUME_YES:-0}" != 1 ]] || pacman_options+=(--noconfirm)
-  run_install_job "Install shared Noctalia session packages" \
+  run_install_job "Install Arch desktop and Dolphin session packages" \
     sudo pacman "${pacman_options[@]}" "${native_packages[@]}" || return $?
 
   if ((${#aur_packages[@]})); then
@@ -1035,11 +1039,6 @@ configure_arch_laptop_services() {
   [[ "$OP_SYSTEM" == arch ]] || return 0
 
   loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
-
-  run_install_job "Install Dolphin and KDE file-manager support" \
-    sudo pacman -Syu --needed \
-    dolphin breeze-icons ffmpegthumbs kdegraphics-thumbnailers ark konsole \
-    dolphin-plugins
 
   configure_arch_zram
 
