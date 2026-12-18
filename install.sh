@@ -1036,6 +1036,11 @@ configure_arch_laptop_services() {
 
   loginfo "Etapa 1: configurando ambiente Arch e serviços do notebook..."
 
+  run_install_job "Install Dolphin and KDE file-manager support" \
+    sudo pacman -Syu --needed \
+    dolphin breeze-icons ffmpegthumbs kdegraphics-thumbnailers ark konsole \
+    dolphin-plugins
+
   configure_arch_zram
 
   install_phone_mic
