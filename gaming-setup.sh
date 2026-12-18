@@ -16,7 +16,7 @@ packages=(
   gamemode lib32-gamemode
   mangohud lib32-mangohud
   gamescope
-  lib32-libpulse lib32-openal
+  lib32-libpulse openal
   lib32-libglvnd
 )
 
