@@ -42,6 +42,14 @@ fi
 
 mkdir -p "$HOME/.config/MangoHud" "$HOME/.config/environment.d" "$HOME/.local/bin"
 mkdir -p "$HOME/Games" "$HOME/.local/share/lutris" "$HOME/.local/share/umu"
+mkdir -p "$HOME/.config/systemd/user/gamemoded.service.d"
+
+cat > "$HOME/.config/systemd/user/gamemoded.service.d/10-gaming-performance.conf" <<'EOF'
+[Service]
+LimitNICE=10
+AmbientCapabilities=CAP_SYS_NICE
+CapabilityBoundingSet=CAP_SYS_NICE
+EOF
 
 info 'Preparando diretórios para Wine, Lutris e UMU'
 export WINEPREFIX="${WINEPREFIX:-$HOME/Games/default-prefix}"
@@ -104,7 +112,9 @@ EOF
 chmod 0755 "$HOME/.local/bin/wine-game"
 
 if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user daemon-reload
   systemctl --user enable --now gamemoded.service 2>/dev/null || true
+  systemctl --user restart gamemoded.service 2>/dev/null || true
 fi
 
 info 'Validando Vulkan e GameMode'
