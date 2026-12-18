@@ -18,6 +18,8 @@ packages=(
   gamescope
   lib32-libpulse openal
   lib32-libglvnd
+  wine-staging wine-gecko wine-mono winetricks
+  lutris umu-launcher vkd3d lib32-vkd3d
 )
 
 gpu_info=$(lspci 2>/dev/null || true)
@@ -33,6 +35,11 @@ info 'Instalando runtimes e ferramentas (não instala jogos, Steam ou launchers)
 "${SUDO[@]}" pacman -S --needed "${packages[@]}"
 
 mkdir -p "$HOME/.config/MangoHud" "$HOME/.config/environment.d" "$HOME/.local/bin"
+mkdir -p "$HOME/Games" "$HOME/.local/share/lutris" "$HOME/.local/share/umu"
+
+info 'Preparando diretórios para Wine, Lutris e UMU'
+export WINEPREFIX="${WINEPREFIX:-$HOME/Games/default-prefix}"
+mkdir -p "$WINEPREFIX"
 
 info 'Configurando GameMode'
 cat > "$HOME/.config/gamemode.ini" <<'EOF'
@@ -82,6 +89,18 @@ exec gamemoderun mangohud -- "$@"
 EOF
 chmod 0755 "$HOME/.local/bin/game-run"
 
+cat > "$HOME/.local/bin/wine-game" <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if (($# == 0)); then
+  printf 'Uso: wine-game PROGRAMA.exe [ARGUMENTOS...]\n' >&2
+  exit 2
+fi
+export WINEPREFIX="${WINEPREFIX:-$HOME/Games/default-prefix}"
+exec gamemoderun mangohud wine "$@"
+EOF
+chmod 0755 "$HOME/.local/bin/wine-game"
+
 if command -v systemctl >/dev/null 2>&1 && systemctl --user --quiet is-enabled gamemoded.service 2>/dev/null; then
   systemctl --user enable --now gamemoded.service
 fi
@@ -96,5 +115,6 @@ if command -v gamemoded >/dev/null 2>&1; then
   gamemoded -t || true
 fi
 
-printf '\nConfiguração concluída. Nenhum jogo, Steam ou launcher foi instalado.\n'
-printf 'Comando auxiliar: game-run COMANDO [ARGUMENTOS...]\n'
+printf '\nConfiguração concluída. Nenhum jogo, Steam ou launcher de loja foi instalado.\n'
+printf 'Comandos auxiliares: game-run COMANDO e wine-game PROGRAMA.exe\n'
+printf 'Lutris usa Wine-GE quando selecionado; UMU permite Proton fora da Steam.\n'
