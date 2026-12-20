@@ -414,7 +414,7 @@ ai-turbo-build compilar fork TurboQuant para Android ARM64
 ai-laya       iniciar Laya Server experimental na porta 8123
 ai-laya-install instalar/reparar Laya Server (CPU/ONNX)
 ai-config     presets min/normal/extra, RAM, contexto, CPU, porta e modelo
-ai-tmux        TurboQuant + Laya (use --no-turbo para llama.cpp, --no-laya para omitir Laya)
+ai-tmux        TurboQuant + Laya (use --no-turbo para llama.cpp, --no-laya para omitir Laya, --only-laya somente Laya)
 ai-monitor     monitorar CPU/RAM/temperatura
 tm             sessão tmux principal
 tm-new         criar sessão tmux

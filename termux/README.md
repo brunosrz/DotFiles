@@ -46,6 +46,7 @@ ai-laya       # inicia o Laya Server para decisões System One
 ai-tmux --no-turbo # abre llama.cpp + Laya
 ai-tmux --no-laya  # abre somente o motor escolhido
 ai-tmux --no-turbo --no-laya # abre somente llama.cpp
+ai-tmux --only-laya # abre somente o Laya, sem llama.cpp/TurboQuant
 ai-monitor    # monitor contínuo de CPU, RAM, swap e temperatura
 ai-config --help # presets de RAM, contexto, threads e lote
 ai-help       # lista todos os aliases

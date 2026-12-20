@@ -109,14 +109,19 @@ ai-tmux() {
   [[ -n "${TERM:-}" && "${TERM}" != dumb ]] || TERM=tmux-256color
   [[ "${TERM}" == xterm-256color ]] && TERM=tmux-256color
   export TERM
-  local no_turbo=0 no_laya=0 arg
+  local no_turbo=0 no_laya=0 only_laya=0 arg
   for arg in "$@"; do
     case "$arg" in
       --no-turbo) no_turbo=1 ;;
       --no-laya) no_laya=1 ;;
-      *) print "Uso: ai-tmux [--no-turbo] [--no-laya]" >&2; return 2 ;;
+      --only-laya) only_laya=1 ;;
+      *) print "Uso: ai-tmux [--no-turbo] [--no-laya] [--only-laya]" >&2; return 2 ;;
     esac
   done
+  if (( only_laya && (no_turbo || no_laya) )); then
+    print 'Use --only-laya sozinho; ele já exclui llama.cpp e TurboQuant.' >&2
+    return 2
+  fi
   if tmux has-session -t ai 2>/dev/null; then
     # Rebuild sessions created by older versions that had duplicate engine logs.
     # A current session has at most one tail for each engine log.
@@ -133,6 +138,15 @@ ai-tmux() {
   # The two engines share port 8080. Stop any previous engine before choosing
   # the requested mode so a stale llama-server cannot mask TurboQuant.
   ai stop >/dev/null 2>&1 || true
+  if (( only_laya )); then
+    tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai-laya'"
+    local laya_pane
+    laya_pane=$(tmux display-message -p -t ai:0.0 '#{pane_id}')
+    tmux split-window -h -t "$laya_pane" 'ai-monitor'
+    tmux select-pane -t "$laya_pane"
+    tmux attach-session -t ai
+    return
+  fi
   ai-select-model || return
   if (( ! no_turbo )) && ai-turbo-available; then
     tmux new-session -d -s ai -n server "/data/data/com.termux/files/usr/bin/zsh -lic 'ai turbo; exec zsh -l'"
