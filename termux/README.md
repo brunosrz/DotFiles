@@ -132,10 +132,10 @@ Geração de imagem no próprio aparelho, sem filtro e sem custo por imagem,
 seguindo o mesmo padrão do `llama.cpp`: motor em C/C++ sobre ggml
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)),
 modelo quantizado em GGUF e comando próprio (`img`, irmão do `ai`).
-É opt-in porque o modelo tem ~1,8 GiB: quem só quer texto não baixa nada.
+O modelo (~1,8 GiB) é baixado por padrão; use `--no-image` para pular.
 
 ```sh
-./install.sh --image   # baixa o modelo e cria ~/ai/config/image.conf
+./install.sh            # baixa o modelo e cria ~/ai/config/image.conf
 img-build              # compila o sd.cpp no aparelho (uma vez; demora)
 img status             # confere binário, modelo e padrões
 img "1girl, long red hair, smile, masterpiece, best quality"

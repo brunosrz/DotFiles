@@ -11,9 +11,9 @@ MODEL_REPO="${MODEL_REPO:-Qwen/Qwen2.5-1.5B-Instruct-GGUF}"
 MODEL_FILE="${MODEL_FILE:-qwen2.5-1.5b-instruct-q4_k_m.gguf}"
 MODEL_URL="${MODEL_URL:-https://huggingface.co/$MODEL_REPO/resolve/main/$MODEL_FILE}"
 INSTALL_TURBOQUANT="${INSTALL_TURBOQUANT:-0}"
-INSTALL_IMAGE="${INSTALL_IMAGE:-0}"
+INSTALL_IMAGE="${INSTALL_IMAGE:-1}"
 
-# Modelo de imagem (opt-in com --image): checkpoint anime SD 1.5
+# Modelo de imagem (instalado por padrão; --no-image pula): checkpoint anime SD 1.5
 # NSFW-capable quantizado em GGUF, para uso pessoal adulto. Pode ser
 # substituído antes da execução, no mesmo padrão do modelo de texto.
 IMAGE_MODEL_REPO="${IMAGE_MODEL_REPO:-genai-archive/anything-v5-gguf}"
@@ -26,9 +26,10 @@ for arg in "$@"; do
   case "$arg" in
     --turboquant) INSTALL_TURBOQUANT=1 ;;
     --image) INSTALL_IMAGE=1 ;;
+    --no-image) INSTALL_IMAGE=0 ;;
     --help)
-      printf 'Uso: ./install.sh [--turboquant] [--image]\n'
-      printf '  --image  baixa o modelo de imagem (GGUF, ~1,8 GiB) e cria image.conf\n'
+      printf 'Uso: ./install.sh [--turboquant] [--no-image]\n'
+      printf '  --no-image  pula o modelo de imagem (GGUF, ~1,8 GiB)\n'
       exit 0
       ;;
     *) printf 'Opção desconhecida: %s\n' "$arg" >&2; exit 2 ;;
@@ -467,7 +468,7 @@ stop_text_server() {
 
 status() {
   if [ -x "$BIN" ]; then echo "sd-cli: $BIN"; else echo "sd-cli: ausente (execute: img-build)"; fi
-  if [ -s "$IMAGE_MODEL" ]; then echo "modelo: $IMAGE_MODEL"; else echo "modelo: ausente em $IMAGE_MODEL (execute: ./install.sh --image)"; fi
+  if [ -s "$IMAGE_MODEL" ]; then echo "modelo: $IMAGE_MODEL"; else echo "modelo: ausente em $IMAGE_MODEL (execute: ./install.sh)"; fi
   echo "padrões: ${IMAGE_WIDTH}x${IMAGE_HEIGHT}, $IMAGE_STEPS passos, CFG $IMAGE_CFG, sampler $IMAGE_SAMPLER, $IMAGE_THREADS threads"
   echo "saída: $AI_HOME/images/"
 }
@@ -498,7 +499,7 @@ generate() {
   [ -x "$BIN" ] || { echo "sd-cli não encontrado. Compile com: img-build" >&2; exit 1; }
   [ -s "$model" ] || {
     echo "Modelo não encontrado: $model" >&2
-    echo "Baixe com: ./install.sh --image" >&2
+    echo "Baixe com: ./install.sh" >&2
     exit 1
   }
   if [ "$seed" = "-1" ]; then
@@ -520,7 +521,7 @@ generate() {
 
 case "${1:-help}" in
   status) status ;;
-  config) [ -r "$CONFIG" ] && cat "$CONFIG" || echo "image.conf ainda não existe; execute: ./install.sh --image" ;;
+  config) [ -r "$CONFIG" ] && cat "$CONFIG" || echo "image.conf ainda não existe; execute: ./install.sh" ;;
   build) exec img-build "${@:2}" ;;
   help|--help|-h) usage ;;
   *) generate "$@" ;;
