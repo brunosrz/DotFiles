@@ -50,6 +50,8 @@ ai-tmux --only-laya # abre somente o Laya, sem llama.cpp/TurboQuant
 ai-monitor    # monitor contínuo de CPU, RAM, swap e temperatura
 ai-config --help # presets de RAM, contexto, threads e lote
 ai-help       # lista todos os aliases
+img "prompt"  # gera imagem local (ver seção Imagem local)
+img-build     # compila o stable-diffusion.cpp no aparelho
 ```
 
 ### Laya no Vectora (experimental)
@@ -123,6 +125,55 @@ roteamento em `/v1/models`. A Vectora consulta também `/props` para exibir o
 nome do arquivo carregado, sem confundir um alias antigo com a identidade do
 modelo. O ID de `/v1/models` continua sendo usado nas requisições para que o
 servidor as roteie corretamente.
+
+## Imagem local (stable-diffusion.cpp)
+
+Geração de imagem no próprio aparelho, sem filtro e sem custo por imagem,
+seguindo o mesmo padrão do `llama.cpp`: motor em C/C++ sobre ggml
+([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)),
+modelo quantizado em GGUF e comando próprio (`img`, irmão do `ai`).
+É opt-in porque o modelo tem ~1,8 GiB: quem só quer texto não baixa nada.
+
+```sh
+./install.sh --image   # baixa o modelo e cria ~/ai/config/image.conf
+img-build              # compila o sd.cpp no aparelho (uma vez; demora)
+img status             # confere binário, modelo e padrões
+img "1girl, long red hair, smile, masterpiece, best quality"
+img "prompt" --size 512x512 --steps 24 --seed 42 --cfg 6
+img help               # todas as opções
+```
+
+O modelo padrão é o **Anything V5** (checkpoint anime SD 1.5
+NSFW-capable, origem no Civitai) quantizado em GGUF Q8_0, baixado do
+Hugging Face (`genai-archive/anything-v5-gguf`). Dá para trocar com
+`IMAGE_MODEL_REPO`/`IMAGE_MODEL_FILE`/`IMAGE_MODEL_URL` antes do
+instalador, ou apontar outro checkpoint em `~/ai/config/image.conf`
+(`IMAGE_MODEL`) e nos padrões de tamanho, passos, CFG, sampler e prompt
+negativo. As imagens saem em `~/ai/images/` com data e seed no nome.
+Uso pessoal adulto: sem provedor no meio, quem decide o conteúdo é o
+checkpoint carregado.
+
+Expectativas honestas no S21 FE (Exynos, CPU/NEON):
+
+- **Tempo:** minutos por imagem em 512×768 com 28 passos. Reduzir
+  `--steps` e usar 512×512 acelera bastante.
+- **Qualidade:** SD 1.5 de 2023 — anatomia e mãos às vezes tortas,
+  bem abaixo de SDXL/Illustrious, que não cabe com folga nos 8 GB.
+- **RAM:** antes de gerar, o `img` para o llama-server/TurboQuant se
+  estiver rodando (mesma exclusão mútua da porta 8080), porque os dois
+  não cabem juntos com conforto. Reinicie com `ai start` depois.
+  `--keep-ai` pula essa parada por sua conta e risco.
+- **Bateria e calor:** geração contínua esquenta e drena; prefira
+  gerar ligado na tomada e em lotes pequenos.
+- **Vulkan:** experimental, atrás de `IMG_VULKAN=1 img-build`. A GPU
+  Mali do Exynos pode ou não cooperar com o driver; se o build ou a
+  geração falhar, rode `img-build` de novo sem a variável para voltar
+  ao caminho garantido de CPU.
+
+O `img-build` também copia o `sd-server` para `~/ai/bin/` quando o
+build o gera. Servir imagem para o notebook via Tailscale fica como
+próximo passo: a API do servidor ainda não foi validada neste aparelho,
+então por enquanto o caminho suportado é o CLI (`img`).
 
 ## tmux
 
@@ -250,4 +301,3 @@ O build atual usa CPU ARM/NEON; a mensagem `no usable GPU found` é esperada.
 Erros informando que o número de tokens excede o contexto indicam limite de
 memória/contexto, não falha de rede. Nunca versionar ou publicar a chave real
 da API; se ela for exposta, gere outra em `~/ai/config/server.conf`.
-

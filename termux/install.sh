@@ -11,14 +11,24 @@ MODEL_REPO="${MODEL_REPO:-Qwen/Qwen2.5-1.5B-Instruct-GGUF}"
 MODEL_FILE="${MODEL_FILE:-qwen2.5-1.5b-instruct-q4_k_m.gguf}"
 MODEL_URL="${MODEL_URL:-https://huggingface.co/$MODEL_REPO/resolve/main/$MODEL_FILE}"
 INSTALL_TURBOQUANT="${INSTALL_TURBOQUANT:-0}"
+INSTALL_IMAGE="${INSTALL_IMAGE:-0}"
+
+# Modelo de imagem (opt-in com --image): checkpoint anime SD 1.5
+# NSFW-capable quantizado em GGUF, para uso pessoal adulto. Pode ser
+# substituído antes da execução, no mesmo padrão do modelo de texto.
+IMAGE_MODEL_REPO="${IMAGE_MODEL_REPO:-genai-archive/anything-v5-gguf}"
+IMAGE_MODEL_FILE="${IMAGE_MODEL_FILE:-anything-v5.q8_0.gguf}"
+IMAGE_MODEL_URL="${IMAGE_MODEL_URL:-https://huggingface.co/$IMAGE_MODEL_REPO/resolve/main/$IMAGE_MODEL_FILE}"
 
 TERMUX_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
 for arg in "$@"; do
   case "$arg" in
     --turboquant) INSTALL_TURBOQUANT=1 ;;
+    --image) INSTALL_IMAGE=1 ;;
     --help)
-      printf 'Uso: ./install.sh [--turboquant]\n'
+      printf 'Uso: ./install.sh [--turboquant] [--image]\n'
+      printf '  --image  baixa o modelo de imagem (GGUF, ~1,8 GiB) e cria image.conf\n'
       exit 0
       ;;
     *) printf 'Opção desconhecida: %s\n' "$arg" >&2; exit 2 ;;
@@ -97,7 +107,7 @@ if ! command -v openssl >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$MODEL_DIR" "$CONFIG_DIR" "$AI_HOME/logs" "$AI_HOME/run" "$HOME/.termux"
+mkdir -p "$MODEL_DIR" "$CONFIG_DIR" "$AI_HOME/logs" "$AI_HOME/run" "$AI_HOME/bin" "$AI_HOME/images" "$HOME/.termux"
 chmod 700 "$CONFIG_DIR" "$AI_HOME"
 if [ ! -f "$CONFIG_DIR/laya.conf" ]; then
   umask 077
@@ -394,6 +404,165 @@ echo "Binário TurboQuant instalado em $root/bin/llama-server-turbo"
 EOF
 chmod 700 "$PREFIX/bin/ai-turbo-build"
 
+cat > "$PREFIX/bin/img" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+AI_HOME="${AI_HOME:-$HOME/ai}"
+CONFIG="$AI_HOME/config/image.conf"
+BIN="$AI_HOME/bin/sd-cli"
+
+# Padrões sensatos para SD 1.5 anime; image.conf sobrescreve.
+IMAGE_MODEL="$AI_HOME/models/anything-v5.q8_0.gguf"
+IMAGE_WIDTH="512"
+IMAGE_HEIGHT="768"
+IMAGE_STEPS="28"
+IMAGE_CFG="7"
+IMAGE_THREADS="4"
+IMAGE_SAMPLER="euler_a"
+IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, worst quality, low quality, blurry, watermark, text"
+# shellcheck disable=SC1090
+[ -r "$CONFIG" ] && source "$CONFIG"
+
+usage() {
+  cat <<'HELP'
+Uso:
+  img "prompt" [opções]     gera uma imagem em ~/ai/images/
+  img status                mostra binário, modelo e configuração
+  img config                mostra image.conf
+  img build                 compila o stable-diffusion.cpp (img-build)
+  img help                  esta ajuda
+
+Opções de geração:
+  --negative TEXTO   prompt negativo (padrão: qualidade/anatomia)
+  --size LxA         tamanho, ex.: 512x768 (padrão) ou 512x512
+  --steps N          passos de amostragem (padrão: 28)
+  --cfg N            CFG scale (padrão: 7)
+  --seed N           seed; -1 ou omitido gera uma aleatória
+  --sampler NOME     euler_a (padrão), euler, dpm++2m, ...
+  --threads N        threads de CPU (padrão: 4)
+  --model PATH       outro checkpoint GGUF/safetensors
+  --keep-ai          não parar o llama-server antes de gerar
+
+Sem filtro: o que gera é o checkpoint carregado. Uso pessoal adulto.
+HELP
+}
+
+stop_text_server() {
+  local stopped=0 pid_file pid
+  for pid_file in "$AI_HOME/run/server.pid" "$AI_HOME/run/turbo.pid"; do
+    [ -s "$pid_file" ] || continue
+    pid="$(cat "$pid_file")"
+    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+      echo "Parando o servidor de texto (PID $pid) para liberar RAM..."
+      kill "$pid" 2>/dev/null || true
+      stopped=1
+    fi
+    rm -f "$pid_file"
+  done
+  if (( stopped )); then
+    sleep 2
+    echo "Servidor de texto parado. Reinicie depois com: ai start"
+  fi
+}
+
+status() {
+  if [ -x "$BIN" ]; then echo "sd-cli: $BIN"; else echo "sd-cli: ausente (execute: img-build)"; fi
+  if [ -s "$IMAGE_MODEL" ]; then echo "modelo: $IMAGE_MODEL"; else echo "modelo: ausente em $IMAGE_MODEL (execute: ./install.sh --image)"; fi
+  echo "padrões: ${IMAGE_WIDTH}x${IMAGE_HEIGHT}, $IMAGE_STEPS passos, CFG $IMAGE_CFG, sampler $IMAGE_SAMPLER, $IMAGE_THREADS threads"
+  echo "saída: $AI_HOME/images/"
+}
+
+generate() {
+  local prompt="" negative="$IMAGE_NEGATIVE" width="$IMAGE_WIDTH" height="$IMAGE_HEIGHT"
+  local steps="$IMAGE_STEPS" cfg="$IMAGE_CFG" seed="-1" sampler="$IMAGE_SAMPLER"
+  local threads="$IMAGE_THREADS" model="$IMAGE_MODEL" keep_ai=0
+  while (($#)); do
+    case "$1" in
+      --negative) negative=$2; shift 2 ;;
+      --size) width=${2%x*}; height=${2#*x}; shift 2 ;;
+      --steps) steps=$2; shift 2 ;;
+      --cfg) cfg=$2; shift 2 ;;
+      --seed) seed=$2; shift 2 ;;
+      --sampler) sampler=$2; shift 2 ;;
+      --threads) threads=$2; shift 2 ;;
+      --model) model=$2; shift 2 ;;
+      --keep-ai) keep_ai=1; shift ;;
+      --) shift; prompt="${prompt:+$prompt }$*"; break ;;
+      -*) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
+      *) prompt="${prompt:+$prompt }$1"; shift ;;
+    esac
+  done
+  [ -n "$prompt" ] || { usage >&2; exit 2; }
+  [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ ]] || {
+    echo "Tamanho inválido; use --size LxA, ex.: 512x768" >&2; exit 2; }
+  [ -x "$BIN" ] || { echo "sd-cli não encontrado. Compile com: img-build" >&2; exit 1; }
+  [ -s "$model" ] || {
+    echo "Modelo não encontrado: $model" >&2
+    echo "Baixe com: ./install.sh --image" >&2
+    exit 1
+  }
+  if [ "$seed" = "-1" ]; then
+    seed=$((RANDOM * 32768 + RANDOM))
+  fi
+  mkdir -p "$AI_HOME/images" "$AI_HOME/logs"
+  (( keep_ai )) || stop_text_server
+  command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
+  local out
+  out="$AI_HOME/images/$(date +%Y%m%d-%H%M%S)-seed${seed}.png"
+  echo "Gerando ${width}x${height}, $steps passos, seed $seed (pode levar minutos na CPU)..."
+  "$BIN" -m "$model" -p "$prompt" -n "$negative" \
+    -W "$width" -H "$height" --steps "$steps" --cfg-scale "$cfg" \
+    -s "$seed" -t "$threads" --sampling-method "$sampler" \
+    --vae-tiling -o "$out" 2>&1 | tee "$AI_HOME/logs/image.log"
+  command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
+  echo "Imagem salva em: $out"
+}
+
+case "${1:-help}" in
+  status) status ;;
+  config) [ -r "$CONFIG" ] && cat "$CONFIG" || echo "image.conf ainda não existe; execute: ./install.sh --image" ;;
+  build) exec img-build "${@:2}" ;;
+  help|--help|-h) usage ;;
+  *) generate "$@" ;;
+esac
+EOF
+chmod 700 "$PREFIX/bin/img"
+
+cat > "$PREFIX/bin/img-build" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+root="${AI_HOME:-$HOME/ai}"
+src="$root/src/stable-diffusion.cpp"
+mkdir -p "$root/src" "$root/bin"
+pkg install -y git clang cmake make
+if [[ ! -d "$src/.git" ]]; then
+  git -c http.version=HTTP/1.1 clone --recursive --depth=1 --shallow-submodules \
+    https://github.com/leejet/stable-diffusion.cpp.git "$src"
+else
+  git -C "$src" -c http.version=HTTP/1.1 pull --ff-only
+  git -C "$src" submodule update --init --recursive --depth=1
+fi
+# CPU/NEON é o caminho garantido no Exynos. Vulkan é experimental
+# (IMG_VULKAN=1): a Mali pode ou não cooperar com o driver; se o build
+# ou a geração falhar, rode de novo sem a variável para voltar à CPU.
+cmake_args=(-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DSD_WEBP=OFF -DSD_WEBM=OFF -DSD_OPENSSL=OFF)
+if [[ "${IMG_VULKAN:-0}" == 1 ]]; then
+  echo "Build experimental com Vulkan (IMG_VULKAN=1)."
+  cmake_args+=(-DSD_VULKAN=ON)
+fi
+cmake -S "$src" -B "$src/build" "${cmake_args[@]}"
+cmake --build "$src/build" --target sd-cli -j2
+cp "$src/build/bin/sd-cli" "$root/bin/sd-cli"
+chmod 700 "$root/bin/sd-cli"
+if [ -x "$src/build/bin/sd-server" ]; then
+  cp "$src/build/bin/sd-server" "$root/bin/sd-server"
+  chmod 700 "$root/bin/sd-server"
+fi
+echo "sd-cli instalado em $root/bin/sd-cli"
+echo "Teste com: img status"
+EOF
+chmod 700 "$PREFIX/bin/img-build"
+
 cat > "$PREFIX/bin/ai-laya-install" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
@@ -591,6 +760,37 @@ chmod 700 "$PREFIX/bin/termux-ssh-status"
 # encerrado. A senha não é recriada nem armazenada em cache pelo instalador.
 if command -v sv-enable >/dev/null 2>&1; then
   sv-enable sshd >/dev/null 2>&1 || true
+fi
+
+
+if [[ "$INSTALL_IMAGE" == 1 ]]; then
+  info "Baixando o modelo de imagem GGUF"
+  image_model_path="$MODEL_DIR/$IMAGE_MODEL_FILE"
+  if [ ! -s "$image_model_path" ]; then
+    curl --fail --location --retry 5 --retry-delay 3 --continue-at - \
+      --output "$image_model_path.part" "$IMAGE_MODEL_URL"
+    mv "$image_model_path.part" "$image_model_path"
+  fi
+  [ "$(head -c 4 "$image_model_path")" = "GGUF" ] || {
+    printf 'O arquivo baixado não é um GGUF válido: %s\n' "$image_model_path" >&2
+    exit 1
+  }
+  if [ ! -f "$CONFIG_DIR/image.conf" ]; then
+    cat > "$CONFIG_DIR/image.conf" <<EOF
+IMAGE_MODEL="$image_model_path"
+IMAGE_WIDTH="512"
+IMAGE_HEIGHT="768"
+IMAGE_STEPS="28"
+IMAGE_CFG="7"
+IMAGE_THREADS="4"
+IMAGE_SAMPLER="euler_a"
+IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, worst quality, low quality, blurry, watermark, text"
+EOF
+  fi
+  chmod 600 "$CONFIG_DIR/image.conf"
+  mkdir -p "$AI_HOME/images"
+  printf 'Modelo de imagem pronto. Compile o motor com: img-build\n'
+  printf 'Depois gere com: img "prompt em inglês"\n'
 fi
 
 if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then
