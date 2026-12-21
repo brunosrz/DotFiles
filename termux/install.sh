@@ -427,7 +427,7 @@ IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, 
 usage() {
   cat <<'HELP'
 Uso:
-  img "prompt" [opções]     gera uma imagem em ~/ai/images/
+  img "prompt" [opções]     gera uma imagem em ~/ai/images/ e copia para a galeria
   img status                mostra binário, modelo e configuração
   img config                mostra image.conf
   img build                 compila o stable-diffusion.cpp (img-build)
@@ -516,7 +516,21 @@ generate() {
     -s "$seed" -t "$threads" --sampling-method "$sampler" \
     --vae-tiling -o "$out" 2>&1 | tee "$AI_HOME/logs/image.log"
   command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
+  [ -s "$out" ] || { echo "A geração não produziu arquivo; veja $AI_HOME/logs/image.log" >&2; exit 1; }
   echo "Imagem salva em: $out"
+  # ~/ai é privado do Termux e não aparece na galeria. Copia para a
+  # pasta pública de imagens (~/storage/pictures, criada pelo
+  # termux-setup-storage) e pede a varredura de mídia do Android.
+  if [ -d "$HOME/storage/pictures" ]; then
+    gallery="$HOME/storage/pictures/TermuxAI"
+    mkdir -p "$gallery"
+    cp "$out" "$gallery/"
+    command -v termux-media-scan >/dev/null 2>&1 && termux-media-scan "$gallery/$(basename "$out")" >/dev/null 2>&1 || true
+    echo "Cópia na galeria: $gallery/$(basename "$out")"
+  else
+    echo "Para aparecer na galeria, rode termux-setup-storage uma vez e gere de novo," >&2
+    echo "ou copie manualmente: cp \"$out\" ~/storage/pictures/" >&2
+  fi
 }
 
 case "${1:-help}" in

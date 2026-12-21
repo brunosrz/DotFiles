@@ -149,7 +149,7 @@ Hugging Face (`genai-archive/anything-v5-gguf`). Dá para trocar com
 `IMAGE_MODEL_REPO`/`IMAGE_MODEL_FILE`/`IMAGE_MODEL_URL` antes do
 instalador, ou apontar outro checkpoint em `~/ai/config/image.conf`
 (`IMAGE_MODEL`) e nos padrões de tamanho, passos, CFG, sampler e prompt
-negativo. As imagens saem em `~/ai/images/` com data e seed no nome.
+negativo. As imagens saem em `~/ai/images/` com data e seed no nome e são copiadas para `~/storage/pictures/TermuxAI/`, para aparecerem na galeria (requer `termux-setup-storage` feito uma vez).
 Uso pessoal adulto: sem provedor no meio, quem decide o conteúdo é o
 checkpoint carregado.
 
