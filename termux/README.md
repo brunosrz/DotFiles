@@ -132,19 +132,23 @@ Geração de imagem no próprio aparelho, sem filtro e sem custo por imagem,
 seguindo o mesmo padrão do `llama.cpp`: motor em C/C++ sobre ggml
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)),
 modelo quantizado em GGUF e comando próprio (`img`, irmão do `ai`).
-O modelo (~1,8 GiB) é baixado por padrão; use `--no-image` para pular.
+O modelo Q5_0 (~1,5 GiB) e o LCM-LoRA (~128 MiB) são baixados por
+padrão; use `--no-image` para pular.
 
 ```sh
 ./install.sh            # baixa o modelo e cria ~/ai/config/image.conf
 img-build              # compila o sd.cpp no aparelho (uma vez; demora)
 img status             # confere binário, modelo e padrões
+img --fast "1girl, long red hair, smile, masterpiece, best quality"
 img "1girl, long red hair, smile, masterpiece, best quality"
-img "prompt" --size 512x512 --steps 24 --seed 42 --cfg 6
+img "prompt" --size 512x512 --steps 15 --seed 42 --cfg 6
 img help               # todas as opções
 ```
 
 O modelo padrão é o **Anything V5** (checkpoint anime SD 1.5
-NSFW-capable, origem no Civitai) quantizado em GGUF Q8_0, baixado do
+NSFW-capable, origem no Civitai) quantizado em GGUF Q5_0 (1544 MiB; o Q8_0 tem 1684 MiB e o Q4_0,
+1498 MiB — a diferença é pequena porque VAE e condicionador não são
+quantizados, mas cada MiB conta com ~1,1 GiB de RAM livre), baixado do
 Hugging Face (`genai-archive/anything-v5-gguf`). Dá para trocar com
 `IMAGE_MODEL_REPO`/`IMAGE_MODEL_FILE`/`IMAGE_MODEL_URL` antes do
 instalador, ou apontar outro checkpoint em `~/ai/config/image.conf`
@@ -155,8 +159,25 @@ checkpoint carregado.
 
 Expectativas honestas no S21 FE (Exynos, CPU/NEON):
 
-- **Tempo:** minutos por imagem em 512×768 com 28 passos. Reduzir
-  `--steps` e usar 512×512 acelera bastante.
+- **Tempo medido (2026-12-20, S21 FE):** 512×512, 20 passos
+  `euler_a`, CFG 7, modelo Q8_0: **2852 s no total (~47 min)** —
+  2194 s de sampling (139,6 s/passo) e 656 s de decode do VAE. Os
+  dois gargalos eram o CFG 7 (duas passadas por passo), os 20 passos
+  e o tile padrão do VAE (256 px com 50% de overlap = 9 tiles para
+  512×512, cada um recalculando a sobreposição).
+- **Preset rápido (`img --fast`):** LCM-LoRA SD 1.5
+  (`latent-consistency/lcm-lora-sdv1-5`, OpenRAIL++, baixado pelo
+  instalador para `~/ai/models/loras/`), 512×512, 6 passos, CFG 1,
+  sampler e scheduler `lcm`. Pela aritmética dos números medidos
+  (6 passos × 1 passada em vez de 20 × 2, tile do VAE de 512 px em
+  vez de 9 tiles de 256 px), a estimativa é cair para a casa de
+  **poucos minutos** — estimativa, não medição; confirme com o
+  roteiro de benchmark abaixo. Qualidade do LCM é um pouco inferior
+  à do caminho normal, principalmente em detalhe fino.
+- **Modo normal:** `dpm++2m` com 20 passos em 512×768 e tile do VAE
+  de 512 px (`--vae-tile 256` volta ao tile pequeno se o Android
+  matar o processo por RAM). Opções depois do `--fast` sobrescrevem
+  o preset (ex.: `img --fast "prompt" --steps 8 --cfg 1.5`).
 - **Qualidade:** SD 1.5 de 2023 — anatomia e mãos às vezes tortas,
   bem abaixo de SDXL/Illustrious, que não cabe com folga nos 8 GB.
 - **RAM:** antes de gerar, o `img` para o llama-server/TurboQuant se
@@ -165,10 +186,29 @@ Expectativas honestas no S21 FE (Exynos, CPU/NEON):
   `--keep-ai` pula essa parada por sua conta e risco.
 - **Bateria e calor:** geração contínua esquenta e drena; prefira
   gerar ligado na tomada e em lotes pequenos.
-- **Vulkan:** experimental, atrás de `IMG_VULKAN=1 img-build`. A GPU
-  Mali do Exynos pode ou não cooperar com o driver; se o build ou a
-  geração falhar, rode `img-build` de novo sem a variável para voltar
-  ao caminho garantido de CPU.
+- **Vulkan:** experimental e ainda **não medido** neste aparelho.
+  Para testar: `IMG_VULKAN=1 img-build`, depois uma imagem pequena
+  (`img --fast "prompt" --seed 42`) e compare o `s/it` do log com o
+  da CPU; no log, procure menção a Vulkan/Mali na inicialização do
+  backend — sem ela, caiu para CPU. Se o build ou a geração falhar,
+  ou ficar mais lento, `img-build` sem a variável volta ao caminho
+  garantido de CPU. Não vire padrão sem essa medição.
+- **Threads:** padrão 4 (Exynos 2100 é 1+3+4; os núcleos pequenos
+  tendem a atrasar o conjunto). Sem medição no aparelho, não há
+  ganho afirmado: teste `--threads 3`, `4` e `8` no benchmark.
+
+Roteiro de benchmark (mesmo prompt e seed, anote `sample completed`,
+`vae_decode completed` e o total de cada um):
+
+```sh
+cd ~/DotFiles && git pull && cd termux && ./install.sh
+img --fast "1girl, long red hair, smile, masterpiece, best quality" --seed 42
+img "1girl, long red hair, smile, masterpiece, best quality" --size 512x512 --steps 20 --seed 42
+# opcional, depois: IMG_VULKAN=1 img-build e repita o --fast
+```
+
+Reporte de volta: tempo total e `s/it` do `--fast`, do modo normal
+e (se testar) do Vulkan, e se a qualidade do `--fast` ficou aceitável.
 
 O `img-build` também copia o `sd-server` para `~/ai/bin/` quando o
 build o gera. Servir imagem para o notebook via Tailscale fica como

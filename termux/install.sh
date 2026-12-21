@@ -17,8 +17,12 @@ INSTALL_IMAGE="${INSTALL_IMAGE:-1}"
 # NSFW-capable quantizado em GGUF, para uso pessoal adulto. Pode ser
 # substituído antes da execução, no mesmo padrão do modelo de texto.
 IMAGE_MODEL_REPO="${IMAGE_MODEL_REPO:-genai-archive/anything-v5-gguf}"
-IMAGE_MODEL_FILE="${IMAGE_MODEL_FILE:-anything-v5.q8_0.gguf}"
+IMAGE_MODEL_FILE="${IMAGE_MODEL_FILE:-anything-v5.q5_0.gguf}"
 IMAGE_MODEL_URL="${IMAGE_MODEL_URL:-https://huggingface.co/$IMAGE_MODEL_REPO/resolve/main/$IMAGE_MODEL_FILE}"
+# LCM-LoRA SD 1.5 (latent-consistency, OpenRAIL++): destila a geração
+# para 2-8 passos; é o que o preset `img --fast` usa. ~128 MiB.
+LCM_LORA_URL="${LCM_LORA_URL:-https://huggingface.co/latent-consistency/lcm-lora-sdv1-5/resolve/main/pytorch_lora_weights.safetensors}"
+LCM_LORA_FILE="${LCM_LORA_FILE:-lcm-lora-sdv1-5.safetensors}"
 
 TERMUX_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
@@ -29,7 +33,7 @@ for arg in "$@"; do
     --no-image) INSTALL_IMAGE=0 ;;
     --help)
       printf 'Uso: ./install.sh [--turboquant] [--no-image]\n'
-      printf '  --no-image  pula o modelo de imagem (GGUF, ~1,8 GiB)\n'
+      printf '  --no-image  pula o modelo de imagem (GGUF Q5_0, ~1,5 GiB + LCM-LoRA)\n'
       exit 0
       ;;
     *) printf 'Opção desconhecida: %s\n' "$arg" >&2; exit 2 ;;
@@ -413,13 +417,16 @@ CONFIG="$AI_HOME/config/image.conf"
 BIN="$AI_HOME/bin/sd-cli"
 
 # Padrões sensatos para SD 1.5 anime; image.conf sobrescreve.
-IMAGE_MODEL="$AI_HOME/models/anything-v5.q8_0.gguf"
+IMAGE_MODEL="$AI_HOME/models/anything-v5.q5_0.gguf"
 IMAGE_WIDTH="512"
 IMAGE_HEIGHT="768"
-IMAGE_STEPS="28"
+IMAGE_STEPS="20"
 IMAGE_CFG="7"
 IMAGE_THREADS="4"
-IMAGE_SAMPLER="euler_a"
+IMAGE_SAMPLER="dpm++2m"
+IMAGE_SCHEDULER=""
+IMAGE_VAE_TILE="512"
+IMAGE_LORA_DIR="$AI_HOME/models/loras"
 IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, worst quality, low quality, blurry, watermark, text"
 # shellcheck disable=SC1090
 [ -r "$CONFIG" ] && source "$CONFIG"
@@ -436,10 +443,13 @@ Uso:
 Opções de geração:
   --negative TEXTO   prompt negativo (padrão: qualidade/anatomia)
   --size LxA         tamanho, ex.: 512x768 (padrão) ou 512x512
-  --steps N          passos de amostragem (padrão: 28)
+  --steps N          passos de amostragem (padrão: 20)
   --cfg N            CFG scale (padrão: 7)
   --seed N           seed; -1 ou omitido gera uma aleatória
-  --sampler NOME     euler_a (padrão), euler, dpm++2m, ...
+  --sampler NOME     dpm++2m (padrão), euler_a, euler, lcm, ...
+  --scheduler NOME   discrete, karras, lcm, ... (padrão: do modelo)
+  --vae-tile N       tile do VAE em px (padrão: 512; 256 usa menos RAM)
+  --fast             preset rápido: LCM-LoRA, 512x512, 6 passos, CFG 1
   --threads N        threads de CPU (padrão: 4)
   --model PATH       outro checkpoint GGUF/safetensors
   --keep-ai          não parar o llama-server antes de gerar
@@ -469,7 +479,8 @@ stop_text_server() {
 status() {
   if [ -x "$BIN" ]; then echo "sd-cli: $BIN"; else echo "sd-cli: ausente (execute: img-build)"; fi
   if [ -s "$IMAGE_MODEL" ]; then echo "modelo: $IMAGE_MODEL"; else echo "modelo: ausente em $IMAGE_MODEL (execute: ./install.sh)"; fi
-  echo "padrões: ${IMAGE_WIDTH}x${IMAGE_HEIGHT}, $IMAGE_STEPS passos, CFG $IMAGE_CFG, sampler $IMAGE_SAMPLER, $IMAGE_THREADS threads"
+  echo "padrões: ${IMAGE_WIDTH}x${IMAGE_HEIGHT}, $IMAGE_STEPS passos, CFG $IMAGE_CFG, sampler $IMAGE_SAMPLER, $IMAGE_THREADS threads, tile VAE ${IMAGE_VAE_TILE}px"
+  if [ -s "$IMAGE_LORA_DIR/lcm-lora-sdv1-5.safetensors" ]; then echo "LCM-LoRA: pronto (img --fast)"; else echo "LCM-LoRA: ausente (execute: ./install.sh)"; fi
   echo "saída: $AI_HOME/images/"
 }
 
@@ -477,6 +488,7 @@ generate() {
   local prompt="" negative="$IMAGE_NEGATIVE" width="$IMAGE_WIDTH" height="$IMAGE_HEIGHT"
   local steps="$IMAGE_STEPS" cfg="$IMAGE_CFG" seed="-1" sampler="$IMAGE_SAMPLER"
   local threads="$IMAGE_THREADS" model="$IMAGE_MODEL" keep_ai=0
+  local scheduler="$IMAGE_SCHEDULER" vae_tile="$IMAGE_VAE_TILE" fast=0
   while (($#)); do
     case "$1" in
       --negative) negative=$2; shift 2 ;;
@@ -488,12 +500,28 @@ generate() {
       --threads) threads=$2; shift 2 ;;
       --model) model=$2; shift 2 ;;
       --keep-ai) keep_ai=1; shift ;;
+      --scheduler) scheduler=$2; shift 2 ;;
+      --vae-tile) vae_tile=$2; shift 2 ;;
+      --fast)
+        # LCM-LoRA: 2-8 passos e CFG 1-2 (docs oficiais). CFG 1 evita
+        # a passada incondicional, então cada passo custa metade.
+        # Opções depois do --fast sobrescrevem o preset.
+        fast=1; width=512; height=512; steps=6; cfg=1
+        sampler="lcm"; scheduler="lcm"; shift ;;
       --) shift; prompt="${prompt:+$prompt }$*"; break ;;
       -*) echo "Opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
       *) prompt="${prompt:+$prompt }$1"; shift ;;
     esac
   done
   [ -n "$prompt" ] || { usage >&2; exit 2; }
+  local -a extra_args=()
+  if (( fast )); then
+    [ -s "$IMAGE_LORA_DIR/lcm-lora-sdv1-5.safetensors" ] || {
+      echo "LCM-LoRA não encontrado em $IMAGE_LORA_DIR; rode ./install.sh" >&2; exit 1; }
+    prompt="$prompt <lora:lcm-lora-sdv1-5.safetensors:1>"
+    extra_args+=(--lora-model-dir "$IMAGE_LORA_DIR")
+  fi
+  [ -n "$scheduler" ] && extra_args+=(--scheduler "$scheduler")
   [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ ]] || {
     echo "Tamanho inválido; use --size LxA, ex.: 512x768" >&2; exit 2; }
   [ -x "$BIN" ] || { echo "sd-cli não encontrado. Compile com: img-build" >&2; exit 1; }
@@ -514,7 +542,8 @@ generate() {
   "$BIN" -m "$model" -p "$prompt" -n "$negative" \
     -W "$width" -H "$height" --steps "$steps" --cfg-scale "$cfg" \
     -s "$seed" -t "$threads" --sampling-method "$sampler" \
-    --vae-tiling -o "$out" 2>&1 | tee "$AI_HOME/logs/image.log"
+    --vae-tiling --vae-tile-size "${vae_tile}x${vae_tile}" \
+    "${extra_args[@]}" -o "$out" 2>&1 | tee "$AI_HOME/logs/image.log"
   command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
   [ -s "$out" ] || { echo "A geração não produziu arquivo; veja $AI_HOME/logs/image.log" >&2; exit 1; }
   echo "Imagem salva em: $out"
@@ -790,22 +819,38 @@ if [[ "$INSTALL_IMAGE" == 1 ]]; then
     printf 'O arquivo baixado não é um GGUF válido: %s\n' "$image_model_path" >&2
     exit 1
   }
+  mkdir -p "$MODEL_DIR/loras"
+  lcm_path="$MODEL_DIR/loras/$LCM_LORA_FILE"
+  if [ ! -s "$lcm_path" ]; then
+    info "Baixando o LCM-LoRA SD 1.5 (preset img --fast)"
+    curl --fail --location --retry 5 --retry-delay 3 --continue-at - \
+      --output "$lcm_path.part" "$LCM_LORA_URL"
+    mv "$lcm_path.part" "$lcm_path"
+  fi
+  # Migração: image.conf antigo apontando para o padrão Q8_0 passa a
+  # apontar para o Q5_0 (o arquivo Q8_0 não é apagado). Configuração
+  # personalizada com outro caminho não é tocada.
+  if [ -f "$CONFIG_DIR/image.conf" ] && [ "$IMAGE_MODEL_FILE" = "anything-v5.q5_0.gguf" ]; then
+    sed -i "s|^IMAGE_MODEL=.*anything-v5.q8_0.gguf\"|IMAGE_MODEL=\"$image_model_path\"|" "$CONFIG_DIR/image.conf"
+    sed -i 's|^IMAGE_STEPS="28"$|IMAGE_STEPS="20"|; s|^IMAGE_SAMPLER="euler_a"$|IMAGE_SAMPLER="dpm++2m"|' "$CONFIG_DIR/image.conf"
+  fi
   if [ ! -f "$CONFIG_DIR/image.conf" ]; then
     cat > "$CONFIG_DIR/image.conf" <<EOF
 IMAGE_MODEL="$image_model_path"
 IMAGE_WIDTH="512"
 IMAGE_HEIGHT="768"
-IMAGE_STEPS="28"
+IMAGE_STEPS="20"
 IMAGE_CFG="7"
 IMAGE_THREADS="4"
-IMAGE_SAMPLER="euler_a"
+IMAGE_SAMPLER="dpm++2m"
+IMAGE_VAE_TILE="512"
 IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, worst quality, low quality, blurry, watermark, text"
 EOF
   fi
   chmod 600 "$CONFIG_DIR/image.conf"
   mkdir -p "$AI_HOME/images"
   printf 'Modelo de imagem pronto. Compile o motor com: img-build\n'
-  printf 'Depois gere com: img "prompt em inglês"\n'
+  printf 'Depois gere com: img --fast "prompt em inglês" (rápido) ou img "prompt" (qualidade)\n'
 fi
 
 if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then
