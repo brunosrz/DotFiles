@@ -17,7 +17,7 @@ INSTALL_IMAGE="${INSTALL_IMAGE:-1}"
 # NSFW-capable quantizado em GGUF, para uso pessoal adulto. Pode ser
 # substituído antes da execução, no mesmo padrão do modelo de texto.
 IMAGE_MODEL_REPO="${IMAGE_MODEL_REPO:-genai-archive/anything-v5-gguf}"
-IMAGE_MODEL_FILE="${IMAGE_MODEL_FILE:-anything-v5.q5_0.gguf}"
+IMAGE_MODEL_FILE="${IMAGE_MODEL_FILE:-anything-v5.q8_0.gguf}"
 IMAGE_MODEL_URL="${IMAGE_MODEL_URL:-https://huggingface.co/$IMAGE_MODEL_REPO/resolve/main/$IMAGE_MODEL_FILE}"
 # LCM-LoRA SD 1.5 (latent-consistency, OpenRAIL++): destila a geração
 # para 2-8 passos; é o que o preset `img --fast` usa. ~128 MiB.
@@ -33,7 +33,7 @@ for arg in "$@"; do
     --no-image) INSTALL_IMAGE=0 ;;
     --help)
       printf 'Uso: ./install.sh [--turboquant] [--no-image]\n'
-      printf '  --no-image  pula o modelo de imagem (GGUF Q5_0, ~1,5 GiB + LCM-LoRA)\n'
+      printf '  --no-image  pula o modelo de imagem (GGUF Q8_0, ~1,7 GiB + LCM-LoRA)\n'
       exit 0
       ;;
     *) printf 'Opção desconhecida: %s\n' "$arg" >&2; exit 2 ;;
@@ -416,15 +416,18 @@ AI_HOME="${AI_HOME:-$HOME/ai}"
 CONFIG="$AI_HOME/config/image.conf"
 BIN="$AI_HOME/bin/sd-cli"
 
-# Padrões sensatos para SD 1.5 anime; image.conf sobrescreve.
-IMAGE_MODEL="$AI_HOME/models/anything-v5.q5_0.gguf"
+# Padrões de QUALIDADE para SD 1.5 anime; image.conf sobrescreve.
+# Q8_0 + dpm++2m/karras: o dpm++2m converge em menos passos que o
+# euler_a sem perder detalhe, então 12 passos miram a qualidade dos
+# 20 passos euler_a medidos em ~47 min, em bem menos tempo.
+IMAGE_MODEL="$AI_HOME/models/anything-v5.q8_0.gguf"
 IMAGE_WIDTH="512"
-IMAGE_HEIGHT="768"
-IMAGE_STEPS="20"
+IMAGE_HEIGHT="512"
+IMAGE_STEPS="12"
 IMAGE_CFG="7"
 IMAGE_THREADS="4"
 IMAGE_SAMPLER="dpm++2m"
-IMAGE_SCHEDULER=""
+IMAGE_SCHEDULER="karras"
 IMAGE_VAE_TILE="512"
 IMAGE_LORA_DIR="$AI_HOME/models/loras"
 IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, worst quality, low quality, blurry, watermark, text"
@@ -434,7 +437,7 @@ IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, 
 usage() {
   cat <<'HELP'
 Uso:
-  img "prompt" [opções]     gera uma imagem em ~/ai/images/ e copia para a galeria
+  img "prompt" [opções]     gera com qualidade (padrão) em ~/ai/images/ e copia para a galeria
   img status                mostra binário, modelo e configuração
   img config                mostra image.conf
   img build                 compila o stable-diffusion.cpp (img-build)
@@ -442,14 +445,14 @@ Uso:
 
 Opções de geração:
   --negative TEXTO   prompt negativo (padrão: qualidade/anatomia)
-  --size LxA         tamanho, ex.: 512x768 (padrão) ou 512x512
-  --steps N          passos de amostragem (padrão: 20)
+  --size LxA         tamanho, ex.: 512x512 (padrão) ou 512x768 (retrato, ~1,5x o tempo)
+  --steps N          passos de amostragem (padrão: 12; 15-20 = mais detalhe, mais tempo)
   --cfg N            CFG scale (padrão: 7)
   --seed N           seed; -1 ou omitido gera uma aleatória
   --sampler NOME     dpm++2m (padrão), euler_a, euler, lcm, ...
-  --scheduler NOME   discrete, karras, lcm, ... (padrão: do modelo)
+  --scheduler NOME   karras (padrão), discrete, lcm, ...
   --vae-tile N       tile do VAE em px (padrão: 512; 256 usa menos RAM)
-  --fast             preset rápido: LCM-LoRA, 512x512, 6 passos, CFG 1
+  --fast             rascunho rápido: LCM-LoRA, 6 passos, CFG 1 (perda visível de qualidade)
   --threads N        threads de CPU (padrão: 4)
   --model PATH       outro checkpoint GGUF/safetensors
   --keep-ai          não parar o llama-server antes de gerar
@@ -480,7 +483,7 @@ status() {
   if [ -x "$BIN" ]; then echo "sd-cli: $BIN"; else echo "sd-cli: ausente (execute: img-build)"; fi
   if [ -s "$IMAGE_MODEL" ]; then echo "modelo: $IMAGE_MODEL"; else echo "modelo: ausente em $IMAGE_MODEL (execute: ./install.sh)"; fi
   echo "padrões: ${IMAGE_WIDTH}x${IMAGE_HEIGHT}, $IMAGE_STEPS passos, CFG $IMAGE_CFG, sampler $IMAGE_SAMPLER, $IMAGE_THREADS threads, tile VAE ${IMAGE_VAE_TILE}px"
-  if [ -s "$IMAGE_LORA_DIR/lcm-lora-sdv1-5.safetensors" ]; then echo "LCM-LoRA: pronto (img --fast)"; else echo "LCM-LoRA: ausente (execute: ./install.sh)"; fi
+  if [ -s "$IMAGE_LORA_DIR/lcm-lora-sdv1-5.safetensors" ]; then echo "LCM-LoRA: pronto (img --fast, rascunho)"; else echo "LCM-LoRA: ausente (execute: ./install.sh)"; fi
   echo "saída: $AI_HOME/images/"
 }
 
@@ -503,9 +506,10 @@ generate() {
       --scheduler) scheduler=$2; shift 2 ;;
       --vae-tile) vae_tile=$2; shift 2 ;;
       --fast)
-        # LCM-LoRA: 2-8 passos e CFG 1-2 (docs oficiais). CFG 1 evita
-        # a passada incondicional, então cada passo custa metade.
-        # Opções depois do --fast sobrescrevem o preset.
+        # Rascunho: LCM-LoRA em 6 passos/CFG 1 é rápido, mas perde
+        # qualidade de forma visível (medido em 2026-12-20). O padrão
+        # sem --fast é o caminho de qualidade. Opções depois do
+        # --fast sobrescrevem o preset.
         fast=1; width=512; height=512; steps=6; cfg=1
         sampler="lcm"; scheduler="lcm"; shift ;;
       --) shift; prompt="${prompt:+$prompt }$*"; break ;;
@@ -538,7 +542,7 @@ generate() {
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
   local out
   out="$AI_HOME/images/$(date +%Y%m%d-%H%M%S)-seed${seed}.png"
-  echo "Gerando ${width}x${height}, $steps passos, seed $seed (pode levar minutos na CPU)..."
+  echo "Gerando ${width}x${height}, $steps passos, seed $seed (qualidade leva minutos na CPU)..."
   "$BIN" -m "$model" -p "$prompt" -n "$negative" \
     -W "$width" -H "$height" --steps "$steps" --cfg-scale "$cfg" \
     -s "$seed" -t "$threads" --sampling-method "$sampler" \
@@ -827,22 +831,27 @@ if [[ "$INSTALL_IMAGE" == 1 ]]; then
       --output "$lcm_path.part" "$LCM_LORA_URL"
     mv "$lcm_path.part" "$lcm_path"
   fi
-  # Migração: image.conf antigo apontando para o padrão Q8_0 passa a
-  # apontar para o Q5_0 (o arquivo Q8_0 não é apagado). Configuração
-  # personalizada com outro caminho não é tocada.
-  if [ -f "$CONFIG_DIR/image.conf" ] && [ "$IMAGE_MODEL_FILE" = "anything-v5.q5_0.gguf" ]; then
-    sed -i "s|^IMAGE_MODEL=.*anything-v5.q8_0.gguf\"|IMAGE_MODEL=\"$image_model_path\"|" "$CONFIG_DIR/image.conf"
-    sed -i 's|^IMAGE_STEPS="28"$|IMAGE_STEPS="20"|; s|^IMAGE_SAMPLER="euler_a"$|IMAGE_SAMPLER="dpm++2m"|' "$CONFIG_DIR/image.conf"
+  # Migração: qualidade manda. image.conf que ainda aponta para o
+  # padrão anterior Q5_0 volta ao Q8_0 e aos padrões de qualidade
+  # (512x512, 12 passos dpm++2m/karras). Q5_0 e LCM-LoRA não são
+  # apagados. Configuração personalizada com outro modelo não é tocada.
+  if [ -f "$CONFIG_DIR/image.conf" ] && [ "$IMAGE_MODEL_FILE" = "anything-v5.q8_0.gguf" ] &&
+    grep -q 'anything-v5.q5_0.gguf' "$CONFIG_DIR/image.conf"; then
+    sed -i "s|^IMAGE_MODEL=.*anything-v5.q5_0.gguf\"|IMAGE_MODEL=\"$image_model_path\"|" "$CONFIG_DIR/image.conf"
+    sed -i 's|^IMAGE_HEIGHT="768"$|IMAGE_HEIGHT="512"|; s|^IMAGE_STEPS="20"$|IMAGE_STEPS="12"|; s|^IMAGE_SAMPLER="euler_a"$|IMAGE_SAMPLER="dpm++2m"|' "$CONFIG_DIR/image.conf"
+    grep -q '^IMAGE_SCHEDULER=' "$CONFIG_DIR/image.conf" ||
+      sed -i 's|^IMAGE_SAMPLER=.*|&\nIMAGE_SCHEDULER="karras"|' "$CONFIG_DIR/image.conf"
   fi
   if [ ! -f "$CONFIG_DIR/image.conf" ]; then
     cat > "$CONFIG_DIR/image.conf" <<EOF
 IMAGE_MODEL="$image_model_path"
 IMAGE_WIDTH="512"
-IMAGE_HEIGHT="768"
-IMAGE_STEPS="20"
+IMAGE_HEIGHT="512"
+IMAGE_STEPS="12"
 IMAGE_CFG="7"
 IMAGE_THREADS="4"
 IMAGE_SAMPLER="dpm++2m"
+IMAGE_SCHEDULER="karras"
 IMAGE_VAE_TILE="512"
 IMAGE_NEGATIVE="lowres, bad anatomy, bad hands, extra fingers, missing fingers, worst quality, low quality, blurry, watermark, text"
 EOF
@@ -850,7 +859,7 @@ EOF
   chmod 600 "$CONFIG_DIR/image.conf"
   mkdir -p "$AI_HOME/images"
   printf 'Modelo de imagem pronto. Compile o motor com: img-build\n'
-  printf 'Depois gere com: img --fast "prompt em inglês" (rápido) ou img "prompt" (qualidade)\n'
+  printf 'Depois gere com: img "prompt em inglês" (qualidade, padrão); img --fast é só rascunho\n'
 fi
 
 if [[ "$INSTALL_TURBOQUANT" == 1 ]]; then

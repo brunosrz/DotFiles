@@ -132,23 +132,27 @@ Geração de imagem no próprio aparelho, sem filtro e sem custo por imagem,
 seguindo o mesmo padrão do `llama.cpp`: motor em C/C++ sobre ggml
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)),
 modelo quantizado em GGUF e comando próprio (`img`, irmão do `ai`).
-O modelo Q5_0 (~1,5 GiB) e o LCM-LoRA (~128 MiB) são baixados por
-padrão; use `--no-image` para pular.
+O modelo Q8_0 (~1,7 GiB) e o LCM-LoRA (~128 MiB, só para o rascunho
+`--fast`) são baixados por padrão; use `--no-image` para pular.
+**Qualidade manda:** o padrão do `img` é o caminho de qualidade;
+velocidade é secundária.
 
 ```sh
 ./install.sh            # baixa o modelo e cria ~/ai/config/image.conf
 img-build              # compila o sd.cpp no aparelho (uma vez; demora)
 img status             # confere binário, modelo e padrões
-img --fast "1girl, long red hair, smile, masterpiece, best quality"
-img "1girl, long red hair, smile, masterpiece, best quality"
-img "prompt" --size 512x512 --steps 15 --seed 42 --cfg 6
+img "1girl, long red hair, smile, masterpiece, best quality"   # qualidade (padrão)
+img "prompt" --size 512x768 --steps 15 --seed 42               # retrato, mais detalhe/tempo
+img --fast "1girl, long red hair, smile"                       # rascunho rápido, qualidade menor
 img help               # todas as opções
 ```
 
 O modelo padrão é o **Anything V5** (checkpoint anime SD 1.5
-NSFW-capable, origem no Civitai) quantizado em GGUF Q5_0 (1544 MiB; o Q8_0 tem 1684 MiB e o Q4_0,
-1498 MiB — a diferença é pequena porque VAE e condicionador não são
-quantizados, mas cada MiB conta com ~1,1 GiB de RAM livre), baixado do
+NSFW-capable, origem no Civitai) quantizado em GGUF **Q8_0** (1684 MiB;
+o Q5_0 tem 1544 MiB e o Q4_0, 1498 MiB — quantização menor economiza
+pouca RAM porque VAE e condicionador não são quantizados, e a troca
+custou qualidade na medição abaixo, então o padrão voltou ao Q8_0),
+baixado do
 Hugging Face (`genai-archive/anything-v5-gguf`). Dá para trocar com
 `IMAGE_MODEL_REPO`/`IMAGE_MODEL_FILE`/`IMAGE_MODEL_URL` antes do
 instalador, ou apontar outro checkpoint em `~/ai/config/image.conf`
@@ -159,25 +163,39 @@ checkpoint carregado.
 
 Expectativas honestas no S21 FE (Exynos, CPU/NEON):
 
-- **Tempo medido (2026-12-20, S21 FE):** 512×512, 20 passos
-  `euler_a`, CFG 7, modelo Q8_0: **2852 s no total (~47 min)** —
-  2194 s de sampling (139,6 s/passo) e 656 s de decode do VAE. Os
-  dois gargalos eram o CFG 7 (duas passadas por passo), os 20 passos
-  e o tile padrão do VAE (256 px com 50% de overlap = 9 tiles para
-  512×512, cada um recalculando a sobreposição).
-- **Preset rápido (`img --fast`):** LCM-LoRA SD 1.5
-  (`latent-consistency/lcm-lora-sdv1-5`, OpenRAIL++, baixado pelo
-  instalador para `~/ai/models/loras/`), 512×512, 6 passos, CFG 1,
-  sampler e scheduler `lcm`. Pela aritmética dos números medidos
-  (6 passos × 1 passada em vez de 20 × 2, tile do VAE de 512 px em
-  vez de 9 tiles de 256 px), a estimativa é cair para a casa de
-  **poucos minutos** — estimativa, não medição; confirme com o
-  roteiro de benchmark abaixo. Qualidade do LCM é um pouco inferior
-  à do caminho normal, principalmente em detalhe fino.
-- **Modo normal:** `dpm++2m` com 20 passos em 512×768 e tile do VAE
-  de 512 px (`--vae-tile 256` volta ao tile pequeno se o Android
-  matar o processo por RAM). Opções depois do `--fast` sobrescrevem
-  o preset (ex.: `img --fast "prompt" --steps 8 --cfg 1.5`).
+- **Medições reais (2026-12-20, S21 FE, 512×512):**
+  - Modo normal original (Q8_0, 20 passos `euler_a`, CFG 7, tile VAE
+    256 px): **2852 s (~47 min)** — 2194 s de sampling e 656 s de
+    decode do VAE em 9 tiles. Qualidade aprovada.
+  - Preset `--fast` (Q5_0 + LCM-LoRA, 6 passos, CFG 1, tile 512 px):
+    **382 s (~6,4 min)** — 253 s de sampling e 127 s de VAE em 1 tile.
+    Qualidade reprovada: véu magenta, multi-personagem colapsando em
+    clones. Rápido, mas não é o caminho recomendado.
+- **Padrão atual (qualidade):** Q8_0, 512×512, **12 passos
+  `dpm++2m` com scheduler `karras`**, CFG 7, tile do VAE de 512 px.
+  O `dpm++2m` converge em menos passos que o `euler_a` sem perder
+  detalhe, e o tile de 512 px corta ~9 min do decode sem custo de
+  qualidade (656 s → ~127 s medidos). **Estimativa** pela aritmética
+  das medições: sampling ~12 × 110 s + VAE ~127 s ≈ **24 min** —
+  estimativa, não promessa; RAM livre (fechar apps antes) muda o
+  `s/it`. Se a qualidade ficar abaixo da medição original, suba para
+  `--steps 15` (~30 min estimados) ou `--steps 20` (~39 min
+  estimados); para retrato, `--size 512x768` custa ~1,5× o tempo.
+  Não há preset `--quality` separado porque o padrão já é qualidade.
+- **Rascunho (`img --fast`):** LCM-LoRA SD 1.5
+  (`latent-consistency/lcm-lora-sdv1-5`, OpenRAIL++, em
+  `~/ai/models/loras/`), 512×512, 6 passos, CFG 1, sampler e
+  scheduler `lcm`. Serve para caçar composição/seed em ~6 min, com
+  perda visível de qualidade; achou uma seed boa, repita no modo
+  normal. Opções depois do `--fast` sobrescrevem o preset
+  (ex.: `img --fast "prompt" --steps 8 --cfg 1.5`). `--vae-tile 256`
+  volta ao tile pequeno se o Android matar o processo por RAM.
+- **Prompt (SD 1.5):** tags curtas e diretas funcionam melhor que
+  frase longa; **um personagem por vez** (multi-personagem colapsa);
+  fundo explícito sempre (`bedroom, bed, window, night`), senão o
+  modelo preenche com névoa colorida. O negativo padrão já cobre
+  anatomia/mãos/qualidade; para o véu rosa do `--fast`, acrescente
+  `--negative "pink tint, monochrome, blurry, bad anatomy, bad hands, worst quality"`.
 - **Qualidade:** SD 1.5 de 2023 — anatomia e mãos às vezes tortas,
   bem abaixo de SDXL/Illustrious, que não cabe com folga nos 8 GB.
 - **RAM:** antes de gerar, o `img` para o llama-server/TurboQuant se
@@ -202,13 +220,15 @@ Roteiro de benchmark (mesmo prompt e seed, anote `sample completed`,
 
 ```sh
 cd ~/DotFiles && git pull && cd termux && ./install.sh
-img --fast "1girl, long red hair, smile, masterpiece, best quality" --seed 42
-img "1girl, long red hair, smile, masterpiece, best quality" --size 512x512 --steps 20 --seed 42
-# opcional, depois: IMG_VULKAN=1 img-build e repita o --fast
+img status   # confere Q8_0, 512x512, 12 passos, dpm++2m/karras
+img "1girl, long red hair, smile, masterpiece, best quality" --seed 42
+# se a qualidade não igualar a da primeira imagem:
+img "1girl, long red hair, smile, masterpiece, best quality" --seed 42 --steps 15
 ```
 
-Reporte de volta: tempo total e `s/it` do `--fast`, do modo normal
-e (se testar) do Vulkan, e se a qualidade do `--fast` ficou aceitável.
+Reporte de volta: `s/it`, tempo de sampling, do VAE e total, e a
+impressão de qualidade comparada à primeira imagem (a dos 47 min).
+Com isso o padrão de passos é ajustado com número real, não chute.
 
 O `img-build` também copia o `sd-server` para `~/ai/bin/` quando o
 build o gera. Servir imagem para o notebook via Tailscale fica como
