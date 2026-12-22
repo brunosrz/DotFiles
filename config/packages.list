@@ -154,6 +154,7 @@ apt,fedora,arch native tk
 apt native tk-dev
 fedora native tk-devel
 apt,fedora,arch native vlc
+arch native vlc-plugin-ffmpeg
 apt native onboard
 apt native wvkbd
 apt,fedora,arch native bluez
