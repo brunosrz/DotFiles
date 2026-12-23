@@ -22,8 +22,11 @@ configuração declarativa do NixOS. No Arch, o instalador pergunta qual sessão
 usar: `1` instala e configura Niri + Noctalia; `2` instala Umbriel + Noctalia;
 Enter ou outra entrada mantém a sessão atual e pula a instalação/configuração
 do compositor, do Noctalia e do Greeter. A opção `3` e Enter selecionam
-`manter`, que também é o padrão em execuções sem interação. Niri e Noctalia vêm do Pacman; Umbriel e seu portal
-Wayland vêm do AUR pelo Yay. Para as duas sessões escolhidas, o instalador
+`manter`, que também é o padrão em execuções sem interação. Niri, Noctalia,
+Umbriel e seu portal Wayland vêm dos repositórios oficiais pelo Pacman; ao
+escolher Umbriel, o instalador remove antes as variantes `umbriel-git` e
+`xdg-desktop-portal-umbriel-git` do AUR, se estiverem instaladas, para não
+duplicar os pacotes oficiais. Para as duas sessões escolhidas, o instalador
 configura o Noctalia Greeter como tela de login e desativa o display manager
 anterior para o próximo boot sem encerrar a sessão gráfica atual; configurações
 anteriores de greetd recebem backup. No Niri, tocar Super abre a busca do Noctalia; Super+1 inicia Dolphin,
