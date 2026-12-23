@@ -924,8 +924,8 @@ install_arch_selected_desktop() {
     dolphin breeze-icons ffmpegthumbs kdegraphics-thumbnailers ark konsole
     dolphin-plugins
   )
-  local -a conflicting_git_packages=()
-  local -a installed_git_packages=()
+  local -a conflicting_packages=()
+  local -a installed_conflicting_packages=()
   local -a pacman_options=(-Syu --needed)
   local -a removal_options=(-R)
   local package
@@ -937,7 +937,7 @@ install_arch_selected_desktop() {
       ;;
     umbriel)
       native_packages+=(umbriel xdg-desktop-portal-umbriel)
-      conflicting_git_packages+=(umbriel-git xdg-desktop-portal-umbriel-git)
+      conflicting_packages+=(umbriel-git xdg-desktop-portal-umbriel-git)
       ;;
     *)
       loginfo "Mantendo a sessão gráfica atual; nenhuma configuração de Niri, Umbriel ou Noctalia será aplicada."
@@ -950,18 +950,15 @@ install_arch_selected_desktop() {
     removal_options+=(--noconfirm)
   fi
 
-  # Umbriel e o portal oficiais substituem as variantes -git do AUR.
-  # Remover as variantes antes evita os dois pacotes disputando os mesmos
-  # arquivos (binário e umbriel.service) e derrubando a sessão.
-  for package in "${conflicting_git_packages[@]}"; do
+  for package in "${conflicting_packages[@]}"; do
     if pacman -Qq "$package" >/dev/null 2>&1; then
-      installed_git_packages+=("$package")
+      installed_conflicting_packages+=("$package")
     fi
   done
-  if ((${#installed_git_packages[@]})); then
-    loginfo "Removendo variantes -git do Umbriel antes de instalar os pacotes oficiais: ${installed_git_packages[*]}"
-    run_install_job "Remove AUR Umbriel packages before installing official ones" \
-      sudo pacman "${removal_options[@]}" "${installed_git_packages[@]}" || return $?
+  if ((${#installed_conflicting_packages[@]})); then
+    loginfo "Removendo pacotes conflitantes: ${installed_conflicting_packages[*]}"
+    run_install_job "Remove conflicting desktop packages" \
+      sudo pacman "${removal_options[@]}" "${installed_conflicting_packages[@]}" || return $?
   fi
 
   run_install_job "Install Arch desktop and Dolphin session packages" \
