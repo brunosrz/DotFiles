@@ -91,6 +91,9 @@ externo_mount() {
   sudo systemctl daemon-reload || return $?
   sudo mount /mnt/externo || return $?
   printf 'SSD externo montado novamente em /mnt/externo.\n'
+  sudo mkdir -p /mnt/externo/SteamLibrary/steamapps || return $?
+  sudo chown -R "${USER}:$(id -gn)" /mnt/externo/SteamLibrary 2>/dev/null || true
+  printf 'Biblioteca Steam preparada em /mnt/externo/SteamLibrary.\n'
   findmnt /mnt/externo
   ls -la /mnt/externo
 }
