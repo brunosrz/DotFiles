@@ -85,12 +85,14 @@ alias brewcheck='brew leaves | sort'
 externo_mount() {
   sudo systemctl daemon-reload || return $?
   if mountpoint -q /mnt/externo; then
-    printf 'SSD externo já está montado em /mnt/externo.\n'
-  else
-    sudo mount /mnt/externo || return $?
-    printf 'SSD externo montado em /mnt/externo.\n'
+    printf 'Desmontando a montagem anterior do SSD externo...\n'
+    sudo umount /mnt/externo || return $?
   fi
+  sudo systemctl daemon-reload || return $?
+  sudo mount /mnt/externo || return $?
+  printf 'SSD externo montado novamente em /mnt/externo.\n'
   findmnt /mnt/externo
+  ls -la /mnt/externo
 }
 alias externo-mount='externo_mount'
 
